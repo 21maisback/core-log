@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Документация керна</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#20262b">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="fonts.css">
+<style>
+/* VOICE: рабочий полевой инструмент, спокойный и точный, как хороший буровой журнал
+   IDEA: керновый ящик и геологическая колонка: интервалы по глубине — главный объект
+   PICTURE: живая колонка скважины слева (литология, выход керна, пробы), кликабельная
+   COLOUR and TYPE: белый фон, графит, оранжевый кернового ящика как акцент; Barlow + Barlow Condensed
+   LAYOUT: шапка-полоса, колонка слева, вкладки разделов и таблицы справа; на узком экране колонка сверху */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121416);--ink:light-dark(#16191c,#e9ecef);--mut:light-dark(#5f676f,#9aa3ab);--line:light-dark(#e3e6e9,#2a2f34);--soft:light-dark(#f3f5f6,#1b1f22);--acc:#e0591b;--acc2:light-dark(#b8430f,#ff8a4c);--ok:light-dark(#1f7a4a,#5cc98d);--warn:light-dark(#a35b00,#f0b45a);--err:light-dark(#b3261e,#ff7b72);--band:light-dark(#20262b,#0b0d0f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.cond{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:.01em}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.top{min-height:64px;background:var(--band);color:#f2f4f5;padding:10px max(3vw,14px);display:flex;align-items:center;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:20}
+.top h1{margin:0;font-size:24px;line-height:1.1;font-weight:700}
+.top .sub{color:#aab3bb;font-size:14px}
+.top .sp{flex:1}
+.sync{font-size:13px;color:#c9d0d6;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:#8a949c}.dot.ok{background:#4cc38a}.dot.busy{background:var(--acc)}.dot.off{background:#d9a441}
+.btn{min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.ghost{background:transparent;border-color:#4a535b;color:#f2f4f5}
+.btn.del{color:var(--err)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.tab:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:calc(100vh - 64px)}
+.side{border-right:1px solid var(--line);position:sticky;top:var(--h1,64px);height:calc(100vh - var(--h1,64px));display:flex;flex-direction:column;background:var(--soft)}
+.side h3{margin:10px 14px 0;font-size:17px}
+.legend{font-size:12px;color:var(--mut);margin:0 14px 6px;display:flex;gap:10px;flex-wrap:wrap}
+.fig{position:relative;flex:1;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.main{padding:0 max(2vw,14px) 40px}
+.tabs{display:flex;gap:4px;overflow-x:auto;position:sticky;top:var(--h1,64px);background:var(--bg);z-index:10;padding:10px 0;border-bottom:1px solid var(--line);scrollbar-width:thin}
+.tab{flex:none;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid transparent;background:none;font-weight:600;color:var(--mut)}
+.tab.on{background:var(--ink);color:var(--bg)}
+.tab .n{font-weight:500;opacity:.7;margin-left:4px;font-size:13px}
+.tab .e{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--err);margin-left:5px;vertical-align:middle}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:12px 0 10px}
+#pane>.bar{position:sticky;top:calc(var(--h1,64px) + var(--h2,65px));background:var(--bg);z-index:9;border-bottom:1px solid var(--line)}
+#pane table:not(.inbox) thead th{position:sticky;top:calc(var(--h1,64px) + var(--h2,65px) + var(--h3,70px));background:var(--bg);z-index:5}
+#pane .scroll{max-height:calc(100vh - var(--h1,64px) - var(--h2,65px) - var(--h3,70px) - 16px);overflow:auto;border-bottom:1px solid var(--line)}
+#pane .scroll table thead th{top:0}
+#pane .geol thead tr:nth-child(2) th{top:31px}
+.bar h2{margin:0;font-size:30px;line-height:1.05;flex:1}
+.hint{color:var(--mut);font-size:14px;margin:0 0 10px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{font-weight:600;text-align:left;color:var(--mut);font-size:13px;padding:6px 8px;border-bottom:2px solid var(--line);white-space:nowrap}
+td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
+tr.qc td{color:var(--acc2)}
+td.desc{color:var(--mut);font-size:14px;max-width:52ch}
+.geol{font-size:14px}.geol td{padding:6px 7px}.geol td.desc{min-width:320px}.geol tbody tr{cursor:default}.geol tr.ls td{border-top:2px solid var(--ink)}.geol td.lc{background:var(--soft);vertical-align:top}.geol td.lc.desc{color:var(--ink)}.geol thead tr:first-child th{color:var(--ink);border-bottom:1px solid var(--line)}
+.code{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:600;font-size:15px;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 5px;white-space:nowrap}
+.empty{padding:40px 20px;text-align:center;color:var(--mut);border:2px dashed var(--line);border-radius:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px 14px}
+.grid .wide{grid-column:1/-1}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut);font-weight:500}
+label.f input,label.f select,label.f textarea{min-height:46px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px;color:var(--ink)}
+label.f textarea{min-height:70px;resize:vertical}
+fieldset{border:1px solid var(--line);border-radius:12px;padding:12px 14px 16px;margin:0 0 14px}
+legend{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;font-size:18px;padding:0 6px}
+.calc{font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink);min-height:46px;display:flex;align-items:center;padding:0 10px;background:var(--soft);border-radius:8px}
+.ov{position:fixed;inset:0;background:rgba(10,12,14,.55);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:min(980px,100%);max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px max(2vw,16px) 0;box-shadow:0 -10px 40px rgba(0,0,0,.3)}
+.sheet h2{margin:0 0 12px;font-size:28px}
+.prev{background:var(--soft);border-left:4px solid var(--acc);padding:10px 12px;border-radius:6px;font-size:15px;margin:12px 0}
+.act{position:sticky;bottom:0;background:var(--bg);display:flex;gap:10px;flex-wrap:wrap;padding:12px 0 16px;border-top:1px solid var(--line);margin-top:12px}
+.act .sp{flex:1}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;margin-top:16px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--bg);text-align:left;display:flex;flex-direction:column;gap:6px;min-height:150px}
+.card h3{margin:0;font-size:26px;line-height:1}
+.card .m{color:var(--mut);font-size:14px}
+.meter{height:8px;background:var(--soft);border-radius:4px;overflow:hidden}.meter i{display:block;height:100%;background:var(--acc)}
+.iss{list-style:none;padding:0;margin:0}
+.iss li{padding:10px 12px;border-left:4px solid var(--warn);background:var(--soft);margin-bottom:8px;border-radius:4px;cursor:pointer}
+.iss li.e{border-color:var(--err)}
+.iss b{font-weight:600}
+.kpi{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 14px}
+.kpi div{border:1px solid var(--line);border-radius:10px;padding:8px 14px;min-width:120px}
+.kpi b{display:block;font-family:"Barlow Condensed",Barlow,sans-serif;font-size:26px;line-height:1.1}
+.kpi span{font-size:13px;color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--band);color:#fff;padding:10px 16px;border-radius:10px;z-index:60;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+.toast button{background:none;border:0;color:#ffb08a;font-weight:700;min-height:36px}
+.scroll{overflow-x:auto}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}.seg .tab{border:1px solid var(--line)}
+.paper{background:#fff;color:#111;font:15px/1.5 "Times New Roman",Times,serif;max-width:800px;padding:clamp(18px,4vw,48px);border:1px solid var(--line);border-radius:6px;box-shadow:0 2px 14px rgba(0,0,0,.08)}
+.paper p{margin:0 0 6px;text-align:justify}.paper table{width:100%;border-collapse:collapse;margin:6px 0 10px;font-size:15px}
+.paper td,.paper th{border:0;padding:3px 6px;color:#111}.paper .kv td,.paper .grd td,.paper .grd th{border:1px solid #444}.paper .grd td,.paper .grd th{text-align:center}
+.paper .sig td:nth-child(1){width:45%}.paper .line{display:inline-block;width:120px;border-bottom:1px solid #111}
+.paper .blank{background:#ffe6d6;color:#9a3b0e}
+.note{font-size:13px;color:var(--mut)}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}.side{position:static;height:auto}.fig{flex:none;min-height:0;height:140px;margin:0 10px 6px}.side h3{margin-top:8px}.legend{margin-bottom:2px}.top{position:static}}
+#pane .bar h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:600px){.home .bar h2{flex-basis:100%}}
+@media(max-width:600px){#pane .scroll{max-height:none}.top h1{font-size:20px}table{font-size:14px}.bar h2{font-size:24px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mut);font-size:13px}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.6}}#pane.in-r{animation:inr .2s ease-out}#pane.in-l{animation:inl .2s ease-out}@keyframes inr{from{transform:translateX(40px);opacity:.3}}@keyframes inl{from{transform:translateX(-40px);opacity:.3}}}
+#pane{touch-action:pan-y pinch-zoom}#pane .scroll{touch-action:auto}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <div><h1 id="ttl">Документация керна</h1><div class="sub" id="subttl">Скважины</div></div>
+  <span class="sp"></span>
+  <span class="sync" id="sync"><span class="dot"></span><span>Только на этом устройстве</span></span>
+  <button class="btn ghost" id="home" hidden>← Скважины</button>
+</header>
+<div id="app"></div>
+<script id="codes" type="application/json">{"rock": [["SST", "Песчаник", "Песчаниками"], ["SSN", "Алевролит", "Алевролитами"], ["SASI", "Алевропесчаник", "Алевропесчаниками"], ["GRD", "Гранодиорит", "Гранодиоритами"], ["GBR", "Габбро", "Габбро"], ["PGRT", "Плагиогранит", "Плагиогранитами"], ["AND", "Андезит", "Андезитами"], ["PAND", "Андезитовый порфирит", "Андезитовыми диоритами"], ["QTZ", "Кварцевые жилы", "Кварцевыми жилами"], ["CB", "Карбонатные жилы", "Карбонатными жилами"], ["DIO", "Диорит", "Диоритами"], ["QDI", "Кварц-диорит", "Кварц-диоритами"], ["SBX", "Осадочная брекчия", "Осадочнаями диоритами"], ["SSTN", "Переслаивание песчанников и алевролитов", "Переслаиванием песчанников и алевролитов"], ["SSTH", "Ороговикованные песчаники", "Ороговикованными диоритами"], ["BRX", "Брекчия", "Брекчией"], ["TPAND", "Туфы андезитовых порфиритов", "Туфами андезитовых порфиритов"], ["STF", "Переслаивание песчанников с туффами", "Переслаиванием песчанников с туффами"], ["CNG", "Конгломераты", "Конгломератами"], ["LST", "Известняк", "Известняками"], ["SKR", "Скарны", "Скарнами"], ["GRA", "Гравелит", "Гравелитами"], ["OBU", "Наносы", "Наносами"], ["GRN", "Гранит", "Гранитом"], ["WST", "Отвал", "Отвалами"], ["REG", "Рыхлые осадки не разделенные", "Рыхлыми осадками не разделенными"], ["RAV", "Аллювий", "Аллювием"], ["RCV", "Коллювий", "Коллювием"], ["REV", "Элювий", "Элювийами"], ["RLS", "Лесс", "Лессом"], ["RSD", "Песок", "Песками"], ["RSO", "Почвенно-растительный слой", "ПРС"], ["CLY", "Глина", "Глинами"], ["CoSiSC", "Углисто-кремнистые сланцы", "Углисто-кремнистыми сланцами"], ["DSPE", "Дайка спессартита", "Дайкой спессартита"], ["SERP", "Серпентиниты", "Серпентинитами"], ["DD", "Дайка диоритов", "Дайкой диоритов"], ["DMD", "Дайка микро диоритов", "Дайкой микро-диоритов"], ["DGRD", "Дайка грано-диоритов", "Дайкой грано-диоритов"], ["DGRDP", "Дайка гранодиоритовых порфиров", "Дайкой гранодиоритовых порфиров"], ["DDP", "Дайка диорит-порфиров", "Дайкой диорит-порфиров"], ["DDIOP", "Дайка диоритовых порфиритов", "Дайкой диоритовых порфиритов"], ["DGBR", "Дайка габбро-диоритов", "Дайкой габбро-диоритов"], ["DPGRT", "Дайка плагиогранитов", "Дайкой плагиогранитов"], ["DPAND", "Дайка андезитовых порфиритов", "Дайкой андезитовых порфиритов"], ["DTPAND", "Дайка трахиоандезитовых порфиритов", "Дайкой трахиоандезитовых порфиритов"], ["GBRDIO", "Габбродиорит", "Габбродиоритами"], ["DBASP", "Дайка базальтовых порфиритов", "Дайкой базальтовых порфиритов"], ["SDIO", "Диоритизированные песчаники", "Диоритизированных песчаников"], ["MYL", "Милонит", "Милонитом"], ["MH", "Малахит", "Малахитом"], ["VID", "Провал", "Провал"], ["Не опробовано", "Нет керна (см.описание дополнения)", "Нет керна (см.описание дополнения)"], ["CSR", "Глинистая кора выветривания", "Глинистой корой выветривания"], ["CoCR", "Углисто-карбонатные породы", "Углисто-карбонатными породами"], ["SiR", "Кремнистые осадочные породы", "Кремнистыми осадочными породами"], ["CSiCR", "Глинисто-кремнисто-карбонатные породы", "Глинисто-кремнисто-карбонатными породами"], ["TSST", "Туфо-песчаники", "Туфо-песчаниками"], ["PHN", "Фтанит", "Фтанитами"], ["DDTS", "Дайка дацитов", "Дайкой дацитов"]], "color": [["BF", "бурый", "бурым"], ["BK", "черный", "черным"], ["BN", "коричневый", "коричневым"], ["BU", "синий", "синим"], ["CL", "бесцветный", "бесцветным"], ["CR", "кремовый", "кремовым"], ["GN", "зеленый", "зеленым"], ["GY", "серый", "серым"], ["PK", "розовый", "розовым"], ["RD", "красный", "красным"], ["WH", "белый", "белым"], ["YW", "желтый", "желтым"], ["GO", "золотистый", "золотистым"], ["OL", "оливковый", "оливковым"], ["OR", "оранжевый", "оранжевым"], ["PP", "вишневый", "вишневым"], ["MV", "лиловый", "лиловым"]], "shade": [["DK", "темно", "темно"], ["LT", "светло", "светло"]], "struct": [["GRN", "зернистая", "granular"], ["CRG", "крупно-зернистая", "coarse grained"], ["MCG", "средне-крупнозернистая", ""], ["MDG", "средне-зернистая", ""], ["SMG", "мелко-среднезернистая", ""], ["FNG", "мелко-зернистая", "fine grained"], ["TNG", "тонко-зернистая", ""], ["BR", "брекчиевая", "brecciated"], ["CL", "обломочная", "clastic"], ["AM", "пористая", "amygdaloidal"], ["CS", "поровая цементация", "clast supported"], ["FL", "складчатая", "folded"], ["GB", "градационно-слоистая", "graded bedded"], ["LN", "линзовая", "lense"], ["HO", "скрытокристаллическая (афанитовая)", "holocrystalline"], ["CV", "кластолавовая", "clastolava"], ["LM", "чешуйчатая, тонкослоистая", "laminated"], ["XS", "базальная цементация", "matrix supported"], ["MY", "милонитовая", "mylonitic"], ["OP", "офитовая", "ophitic"], ["PE", "перлитовая", "perlitic"], ["PL", "подушечная", "pillowed"], ["PS", "плохо сортированная", "poorly sorted"], ["MS", "средне сортированная", "moderately sorted"], ["WS", "хорошо сортированная", "well sorted"], ["PO", "порфировая", "porphyritic"], ["SH", "трещиноватая", "sheared"], ["SP", "сферолитовая", "spherulitic"], ["XN", "ксенолитовая", "xenolythic"], ["CRC", "крупнокристаллическая", ""], ["MDC", "среднекристаллическая", ""], ["SCR", "мелкокристаллическая", ""], ["MCR", "средне-крупнокристаллическая", ""], ["GL", "стекловатая", ""], ["AMG", "миндалекаменная", ""], ["OLC", "оолитовая", ""], ["GRF", "графическая", ""], ["PM", "пегматитовая", ""]], "texture": [["MSV", "массивная", ""], ["FOL", "сланцеватая", ""], ["FAB", "шлировая", ""], ["PO", "порфировидная", ""], ["BR", "брекчиевидная", ""], ["BN", "полосчатая", ""], ["GP", "графическая", ""], ["FO", "слоистая", ""], ["OV", "очковая", ""], ["PT", "плойчатая", ""], ["PZ", "пузырчатая (пузыристая)", ""], ["PN", "пятнистая", ""], ["GN", "гнейсовая", ""]], "fract": [["0", "нет трещин, монолит", ""], ["1", "слабо-трещиноватый", ""], ["2", "средне-трещиноватый", ""], ["3", "сильно-трещиноватый", ""], ["4", "интенсивно трещиноватый", ""]], "weath": [["HW", "интенсивно выветрелые", "Порода выветрена до нарушения структуры, интенсивно окислена"], ["MW", "умеренно выветрелые", "Структурная кора выветривания, породы окислены"], ["SW", "слабо выветрелые", "Породы окислены, обесвечены, но сохраняют мощность"], ["UW", "не затронутые выветриванием", "Порода не имеет признаков выветривания"]], "veinComp": [["QOR", "Кварцевые жилы (рудные)", "кварцевого (рудный)"], ["Q", "Кварцевые жилы (безрудные)", "кварцевого (без рудный)"], ["QCA", "Кварц-карбонатные жилы", "кварц-карбонатного"], ["CA", "Карбонатные жилы", "карбонатного"], ["QS", "Кварц-сульфидные жилы", "кварц-сульфидного"], ["CAL", "Кальцитовые жилы", "кальцитового"], ["DIO", "Диорит", "Диоритового"], ["QDI", "Кварц-диорит", "Кварц-диоритового"], ["GRD", "Гранодиорит", "Гранодиоритного"], ["DIOP", "Диорит-порфир", "Диорит-порфирового"], ["GBR", "Габбро", "Габбро"], ["PGRT", "Плагиогранит", "Плагиогранитного"], ["AND", "Андезит", "Андезитного"], ["PAND", "Андезитовый порфирит", "Андезит диоритового"], ["DSPE", "Дайка спессартита", "спессартитового"], ["DGBRDIO", "Дайка габбродиорита", "габбродиоритового"], ["DDTS", "Дайка дацитов", "Дайкой дацитового"], ["DD", "Дайка диоритов", "Дайкой диоритового"], ["DMD", "Дайка микро диоритов", "Дайкой микро-диоритового"], ["DGRD", "Дайка грано-диоритов", "Дайкой грано-диоритового"], ["DGRDP", "Дайка гранодиоритовых порфиров", "Дайкой гранодиоритовых порфиров"], ["DDP", "Дайка диорит-порфиров", "Дайкой диорит-порфирового"], ["DDIOP", "Дайка диоритовых порфиритов", "Дайкой диоритовых порфиритов"], ["DGBR", "Дайка габбро-диоритов", "Дайкой габбро-диоритового"], ["DPGRT", "Дайка плагиогранитов", "Дайкой плагиогранитового"], ["DPAND", "Дайка андезитовых порфиритов", "Дайкой андезитовых порфиритов"], ["DTPAND", "Дайка трахиоандезитовых порфиритов", "Дайкой трахиоандезитовых порфиритов"], ["DBASP", "Дайка базальтовых порфиритов", "Дайкой базальтовых порфиритов"], ["SDIO", "Диоритизированные песчаники", "Диоритизированных песчаников"]], "veinForm": [["V", "жила", ""], ["VL", "Прожилки", ""], ["ST", "шток", ""], ["STV", "штокверк", ""], ["DYK", "дайка", ""]], "alt": [["FE", "ожелезнение", ""], ["MN", "омарганцевание", ""], ["EPD", "эпидотизация", ""], ["HEM", "гематитизация", ""], ["CHL", "хлоритизация", ""], ["LIM", "лимонитизация", ""], ["CRZ", "карбонатизация", ""], ["KSP", "калишпатизация", ""], ["NAF", "альбитизация", ""], ["SLC", "окварцевание", ""], ["HRN", "ороговикование", ""], ["SER", "серицитизация", ""], ["BER", "березитизация", ""], ["KAO", "каолинизация", ""], ["OX", "окисление", ""], ["LAR", "лиственитизация", ""], ["GRP", "графитизация", ""]], "altInt": [["TR", "trace \u003c5%", "менее"], ["WK", "weak 5-10%", "слабо проявленно"], ["MOD", "moderate 10-15%", "средне проявленно"], ["STR", "strong 15-30%", "сильно проявленно"], ["INT", "intense 30-80%", "интенсивно проявленно"], ["MAX", "total >80", "полное проявленно"]], "altType": [["JO", "Joints", "по трещинам"], ["PRV", "Pervasive", "по массе"], ["VLT", "Veinlets", "по прожилкам"]], "tect": [["FLT", "Разлом", "разлом"], ["JT", "Отдельность", "отдельность"], ["SH", "Сдвиг", "сдвиг"], ["FRA", "Трещины", "трещины"], ["BOC", "Уровень полного окисления", "полное окисление пород"], ["BOP", "Уровень частичного окисления", "частичное окисление пород"], ["FAG", "Разлом с глинкой трения", "разлом с глинкой трения"], ["BRX", "Брекчия тектоническая", "тектоническая брекчия"], ["MYL", "Милонитизация", "зона милонитизации"], ["CAT", "Катаклазирования", "зона катаклазирования"], ["SKS", "Зеркало скольжения", "зеркало скольжения"]], "tectFill": [["QOR", "кварц (рудный)", "кварцем (рудный)"], ["Q", "кварц (безрудный)", "кварцем (безрудный)"], ["QCA", "кварц-карбонат", "кварц-карбонатом"], ["CA", "карбонат", "карбонатом"], ["CAL", "кальцит", "кальцитом"]], "min": [["PY", "Пирит", "пиритов"], ["CPY", "Халькопирит", "халькопиритов"], ["APY", "Арсенопирит", "арсенопиритов"], ["MO", "Молибденит", "молибденитов"], ["STB", "Антимонит", "антимонитов"], ["GLT", "Галенит", "галенитов"], ["BL", "Блёклые руды", "блёклых руд"], ["AU", "Самородное золото", "самородкового золота"], ["HEM", "Гематит", "гематитов"], ["MAG", "магнетит", "магнетитов"], ["LIM", "Лимонит (г/о железа)", "лимонита"], ["CHL", "Хлорит", "хлоритов"], ["SU", "Сульфиды неразделенные", "сульфидов"], ["AG", "Самородное серебро", "самородкового серебра"], ["AS", "Серебряные сульфиды/сульфаты", "сульфидов серебра"], ["CC", "Халькозит", "халькозинов"], ["MC", "Марказит", "марказитов"], ["PO", "Пирротин", "пирротинов"], ["PL", "Пиролюзит", "пиролюзитов"], ["TE", "Телуриды", "телуридов"], ["CU", "Самородная медь", "самородковой меди"], ["BAR", "Борнит", "борнитов"], ["CV", "Ковеллин", "ковеллинов"], ["SPH", "Сфалерит", "сфалеритов"], ["QZ", "Визуально рудный кварц (серый)", "визуально рудного кварца (серого цвета)"]], "minForm": [["DISP", "вкрапленность", "вкраплений"], ["VLT", "прожилковая", "прожилков"], ["VDIS", "прожилково-вкрапленная", "прожилковых вкраплений"], ["BND", "окаймляющая", "окаймляющих"], ["DIS", "рассеянная", "рассеянных"], ["NST", "гнездовая", "гнезд"], ["REP", "замещенная", "замещенных"], ["STR", "нитевидная", "нитевидных"]], "minInt": [["TR", "следы \u003c2%", "(менее \u003c1%)"], ["WK", "слабая 2-5%", "(слабо проявленное 1-3%)"], ["MOD", "умеренная 5-7%", "(средне проявленное 3-5%)"], ["STR", "сильная 7-10%", "(сильно проявленное 7-10%)"], ["INT", "интенсивная 10-20%", "(интенсивно проявленное 10-20%)"], ["MAX", "полная >20%", "(полное проявление >20%)"]], "irs": [["R0", "чрезвычайно слабая (0.25-1)", "Продавливается ногтем"], ["R1", "Очень слабая (1-5)", "Материал крошится под ударом молотка, режется ножом"], ["R2", "Слабая  (5-25)", "Режется ножом, однако очень сложно разрезать на трехосные образцы"], ["R3", "Умеренно прочная  (25-50)", "Сильный удар геологического молотка делает вмятину до 5 мм, нож просто царапает поверхность"], ["R4", "Прочная (50-100)", "Образцы разбиваются одним ударом молотка"], ["R5", "Очень прочная (100-250)", "Необходимо много ударов геологического молотка чтобы разбить цельные образцы"], ["R6", "Чрезвычайно прочная >250", "Только отбивается стружка при сильном ударе, порода при ударе звенит"]], "dmfg": [["3", "Интенсивная (расстояние меньше чем 10 мм)", ""], ["2", "Умеренная (расстояние 10-100 мм)", ""], ["1", "Малая (расстояние >100 мм)", ""], ["0", "Нет", ""]], "purpose": [["ПОР", "Поисково-оценочные работы"], ["ЭРР", "Эксплоразведочные работы"]], "rig": [["Atlas Copco CS14"], ["ZBO"], ["BL-LF70"], ["BL-LF90"], ["RX-6"], ["CDH-1300"], ["XY-44A"], ["DE-710"], ["Eider"], ["Atlas Copco T3"], ["DIAMEC"], ["МБШ-812"]], "drillType": [["UDH", "подземные колонковые скважины"], ["DDH", "поверхностное колонковые скважины"], ["RC", "скважины RC"], ["SHNEK", "поверхностное шнековое бурение"]], "diam": [["HQ", "95.6"], ["NQ", "75.3"], ["BQ", "59"], ["AQ", "48"], ["PQ", "122"]], "sampleType": ["Original sample", "CRM", "Blanc", "Abrasion duplicate", "Crushing duplicate", "Twin sample", "Не опробовано"], "material": ["1/2 керна", "Цельный керн", "Стандарт", "Бланк", "Без пробоподготовки", "Дубликат дробления", "Дубликат истирания"], "lab": ["ТОО \"Альфа-Lab\""], "crm": [["G396-8", 4.82, 0.29], ["G397-6", 3.95, 0.18], ["G398-2", 0.5, 0.04], ["G398-4", 0.6641, 0.0522], ["G398-6", 2.9435, 0.1633], ["G398-10", 4.0739, 0.1861], ["G998-3", 0.81, 0.05], ["G998-4", 4.36, 0.22], ["G399-5", 0.87, 0.05], ["G999-3", 0.95, 0.07], ["G300-9", 1.53, 0.06], ["G300-10", 1.99, 0.07], ["G900-7", 3.2224, 0.1587], ["G301-8", 1.1913, 0.0895], ["G301-9", 10.4661, 0.4434], ["G901-5", 1.6489, 0.0703], ["G303-4", 2.4293, 0.0856], ["G903-10", 0.2146, 0.0177], ["G904-7", 1.5837, 0.0909], ["G305-8", 3.1415, 0.1479], ["G905-1", 1.163, 0.054], ["G905-7", 3.9165, 0.1532], ["G906-1", 1.6712, 0.0886], ["G307-1", 3.3682, 0.0995], ["G307-3", 0.2356, 0.0182], ["G307-4", 1.4036, 0.0621], ["G308-2", 1.1131, 0.0479], ["G308-3", 2.4954, 0.1145], ["G908-1", 0.0596, 0.0119], ["G908-2", 0.2109, 0.0147], ["G908-4", 0.96, 0.0462], ["G909-4", 7.5243, 0.2985], ["G310-2", 0.202, 0.0164], ["G310-3", 0.0687, 0.0159], ["G910-1", 1.4284, 0.0562], ["G910-2", 0.9024, 0.0512], ["G910-6", 3.0863, 0.1252], ["G910-9", 1.514, 0.0565], ["G910-10", 0.9718, 0.0432], ["G311-3", 0.2713, 0.0222], ["G311-5", 1.3161, 0.057], ["G311-6", 0.2179, 0.0211], ["G311-7", 0.4008, 0.0282], ["G311-8", 1.5663, 0.0759], ["G311-10", 7.3213, 0.2761], ["G911-3", 1.3739, 0.0562], ["G911-5", 0.2041, 0.0151], ["G911-6", 0.1683, 0.0137], ["G911-10", 1.2981, 0.0485], ["G312-1", 0.8797, 0.0873], ["G312-2", 1.5124, 0.1257], ["G312-4", 5.2961, 0.2167], ["G312-5", 1.6023, 0.0787], ["G312-6", 2.4238, 0.0955], ["G312-7", 0.2168, 0.0136], ["G312-9", 5.841, 0.2453], ["G912-2", 2.5109, 0.1077], ["G912-3", 2.0908, 0.0848], ["G912-4", 1.9093, 0.0887], ["G912-5", 0.3806, 0.0196], ["G912-6", 4.0797, 0.1718], ["G912-7", 0.4239, 0.0243], ["G313-2", 2.0446, 0.065], ["G313-3", 0.5113, 0.0331], ["G313-4", 1.9979, 0.0834], ["G313-5", 7.0662, 0.2879], ["G313-6", 4.9354, 0.1514], ["G313-7", 6.9263, 0.2277], ["G313-8", 2.4307, 0.1091], ["G913-1", 0.8237, 0.0332], ["G913-2", 2.4044, 0.0773], ["G913-3", 2.3618, 0.1796], ["G913-4", 1.3738, 0.0442], ["G913-5", 3.6988, 0.1289], ["G913-6", 2.1909, 0.0938], ["G913-7", 2.3108, 0.0986], ["G913-8", 4.8674, 0.165], ["G913-9", 4.9125, 0.1677], ["G913-10", 7.086, 0.2546], ["G314-1", 0.7489, 0.0361], ["G314-2", 0.9905, 0.0358], ["G314-3", 6.6986, 0.2084], ["G314-4", 0.136, 0.0161], ["G314-6", 1.98, 0.0651], ["G314-7", 2.4542, 0.1026], ["G314-8", 1.0319, 0.0386], ["G314-9", 1.5198, 0.0586], ["G314-10", 0.3799, 0.0217], ["G914-1", 2.5741, 0.0923], ["G914-2", 2.4804, 0.0803], ["G914-3", 1.2434, 0.0442], ["G914-4", 0.2032, 0.0139], ["G914-5", 0.2024, 0.0155], ["G914-6", 3.2132, 0.1182], ["G914-7", 9.8095, 0.2991], ["G914-10", 10.2572, 0.3844], ["G315-1", 5.6362, 0.2491], ["G315-2", 0.9817, 0.042], ["G315-3", 1.9699, 0.0622], ["G315-4", 0.3163, 0.0206], ["G315-5", 0.0972, 0.0097], ["G315-7", 0.2988, 0.0188], ["G315-8", 9.9287, 0.3237], ["G315-9", 1.0228, 0.0373], ["G915-1", 4.5558, 0.167], ["G915-2", 4.9835, 0.1885], ["G915-3", 9.3895, 0.49], ["G915-4", 9.1615, 0.3548], ["G915-6", 0.6737, 0.0418], ["G915-9", 9.8157, 0.3219], ["G316-1", 0.307, 0.0198], ["G316-2", 1.0438, 0.0376], ["G316-3", 0.2072, 0.0129], ["G316-4", 0.236, 0.0146], ["G316-5", 0.5039, 0.0238], ["G316-6", 1.4028, 0.0503], ["G316-7", 5.8455, 0.1866], ["G316-8", 6.1085, 0.2074], ["G316-9", 1.7517, 0.1202], ["G316-10", 4.6453, 0.2729], ["G916-1", 1.7227, 0.0625], ["G916-2", 1.9757, 0.0689], ["G916-3", 1.0065, 0.0388], ["G916-4", 0.5113, 0.0229], ["G916-5", 19.9243, 0.6869], ["G916-6", 30.9432, 0.8719], ["G916-7", 4.5071, 0.1413], ["G916-8", 3.1959, 0.1152], ["G916-9", 3.1346, 0.1938], ["G916-10", 2.8069, 0.1417], ["G317-1", 11.0341, 0.3712], ["G317-2", 12.9668, 0.4055], ["G317-3", 16.8073, 0.5879], ["G317-4", 23.9653, 0.8343], ["G317-5", 4.2345, 0.1595], ["G917-1", 48.3724, 1.5271], ["G917-2", 24.364, 0.7294], ["G917-4", 5.1007, 0.1808], ["G917-6", 0.7599, 0.0353], ["G917-8", 17.1211, 0.4527], ["G917-9", 12.1359, 0.4022], ["G917-10", 3.3268, 0.1274], ["G318-1", 1.0451, 0.0437], ["G318-2", 2.041, 0.0743], ["G318-3", 0.7197, 0.0321], ["G318-4", 5.9294, 0.2003], ["G318-5", 3.9001, 0.1257], ["G318-6", 2.6982, 0.098], ["G318-7", 0.3058, 0.0142], ["G318-8", 0.7869, 0.0309], ["G318-9", 1.1524, 0.0488], ["G318-10", 4.5771, 0.1698], ["G918-1", 0.3561, 0.0227], ["G918-2", 1.4273, 0.0649], ["G918-3", 0.5181, 0.0303], ["G918-4", 1.2375, 0.0525], ["G918-5", 0.8578, 0.0395], ["G918-6", 3.3836, 0.1051], ["G918-7", 5.874, 0.2058], ["G918-8", 33.5744, 1.1787], ["G918-10", 1.4624, 0.0529], ["G319-1", 1.3682, 0.0625], ["G319-2", 3.9601, 0.1198], ["G319-3", 4.9238, 0.1552], ["G319-4", 0.4977, 0.0261], ["G319-5", 3.9164, 0.1245], ["G319-6", 3.9864, 0.1238], ["G319-7", 2.2918, 0.0742], ["G319-8", 1.7102, 0.0629], ["G319-9", 97.3154, 2.6178], ["G319-10", 50.2982, 1.5043]], "deposit": [["Бельсу", "BS"]]}</script>
+<script id="sample" type="application/json">{}</script>
+<script>
+{
+const C=JSON.parse(document.getElementById('codes').textContent);
+const SAMPLE=JSON.parse(document.getElementById('sample').textContent);
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const num=v=>{if(v===''||v==null)return null;const x=parseFloat(String(v).replace(',','.'));return isNaN(x)?null:x};
+const fm=(v,d=2)=>{const x=num(v);if(x==null)return '';return String(Math.round(x*10**d)/10**d)};
+const pct=(a,b)=>{a=num(a);b=num(b);return a==null||!b?'':Math.round(a/b*100)+'%'};
+const look=(set,code)=>{if(code===''||code==null)return null;return (C[set]||[]).find(r=>String(r[0]).trim()===String(code).trim())};
+const d1=(set,c)=>look(set,c)?.[1]||'';
+const d2=(set,c)=>{const r=look(set,c);return r?(r[2]||r[1]||''):''};
+const clean=s=>s.replace(/\s+/g,' ').replace(/\s+,/g,',').trim();
+const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
+
+/* ---------- автоописание строк, как в шаблоне ---------- */
+const iv=r=>`${fm(r.f)}-${fm(r.t)}`;
+const DESC={
+ lith(r){let s=`${iv(r)} ${d1('rock',r.r1)}`;if(r.r2)s+=`, ${d1('rock',r.r2).toLowerCase()}`;
+  if(r.c1)s+=` цвет ${r.sh?d1('shade',r.sh)+' ':''}${d1('color',r.c1)}`+(r.c2?` c ${d2('color',r.c2)} оттенком`:'');
+  const p=[];if(r.st)p.push('структура '+d1('struct',r.st));if(r.tx)p.push('текстура '+d1('texture',r.tx));
+  if(r.fr!==''&&r.fr!=null)p.push(String(r.fr)==='0'?'трещины отсутствуют':'интервал '+d1('fract',r.fr));
+  if(num(r.ang)!=null)p.push(`угол контакта ${fm(r.ang)}° к о.к.`);if(r.w)p.push('породы '+d1('weath',r.w));
+  if(p.length)s+=', '+p.join(', ');if(r.add)s+='. '+r.add;return clean(s)},
+ alt(r){const p=[1,2,3].filter(i=>r['a'+i]).map(i=>`${d1('alt',r['a'+i])} ${d2('altInt',r['i'+i])} ${d2('altType',r['y'+i])}`);
+  return clean(`В инт. ${iv(r)} ${p.join(', ')}${r.add?', '+r.add:''}`)},
+ vein(r){let s=`В инт. ${iv(r)} ${cap(d1('veinForm',r.form))}`;if(r.comp)s+=` ${d2('veinComp',r.comp)} состава`;
+  if(r.qty)s+=`, кол-во в интервале ${r.qty}`;if(num(r.a1)!=null)s+=`, от ${fm(r.a1)} град к д.о.к.`;if(num(r.a2)!=null)s+=`, до ${fm(r.a2)} град к д.о.к.`;
+  if(r.add)s+='. '+r.add;return clean(s)},
+ tect(r){let s=`в интервале ${iv(r)} ${d2('tect',r.type)}`;if(r.fill)s+=`, заполнены ${d2('tectFill',r.fill)}`;if(r.qty)s+=`, кол-во ${r.qty}`;
+  if(num(r.ang)!=null)s+=`, угол ${fm(r.ang)}° к о.к.`;if(r.add)s+=' '+r.add;return clean(s)},
+ min(r){const p=[1,2,3].filter(i=>r['m'+i]).map(i=>`${d2('minForm',r['y'+i])} ${d2('min',r['m'+i])} ${d2('minInt',r['i'+i])}`);
+  return clean(`в инт. ${iv(r)} минер-я в виде ${p.join(', ')}${r.add?', '+r.add:''}`)}
+};
+const sgv=(r,W)=>{const a=num(r.dry),b=num(r.wet);if(a==null||b==null)return null;return W.sgMode==='arch'?(a-b?a/(a-b):null):(b?a/b:null)};
+const trueAz=(r,W)=>{const a=num(r.az);if(a==null)return null;return Math.round(((a+(num(W.decl)||0))%360+360)%360*10)/10};
+const isQC=r=>r.type&&r.type!=='Original sample'&&r.type!=='Не опробовано';
+
+/* ---------- описание разделов ---------- */
+const F=(k,l,t,o={})=>({k,l,t,...o});
+const S={
+ runs:{t:'Рейсы',sheet:'Рейсы',iv:1,carry:['date','dia','irs','dmfg'],
+  fields:[F('date','Дата','date'),F('dia','Диаметр','code',{c:'diam'}),F('f','От, м','num'),F('t','До, м','num'),F('rec','Выход керна, м','num'),F('scr','ВЦК, м','num'),F('rqd','RQD, м','num'),F('c1','Трещин 0–30°','num'),F('c2','Трещин 30–60°','num'),F('c3','Трещин 60–90°','num'),F('irs','Прочность IRS','code',{c:'irs'}),F('dmfg','Микротрещ. DMFG','code',{c:'dmfg'}),F('note','Примечание','text',{wide:1})],
+  calc:r=>{const L=num(r.t)-num(r.f);return `Длина рейса ${fm(L)} м · выход ${pct(r.rec,L)||'—'} · ВЦК ${pct(r.scr,L)||'—'} · RQD ${pct(r.rqd,L)||'—'}`},
+  head:['№','Интервал','Длина','Диам.','Выход','ВЦК','RQD','IRS','Прим.'],
+  row:(r,i)=>{const L=num(r.t)-num(r.f);return [i+1,iv(r),fm(L),r.dia,pct(r.rec,L),pct(r.scr,L),pct(r.rqd,L),r.irs,r.note]},rc:[0,2,4,5,6],
+  xh:['№п/п','Дата','Диаметр бурения','от','до','длина рейса','Выход керна, м','Выход керна, %','ВЦК, м','ВЦК, %','RQD, м','RQD, %','0-30','30-60','60-90','IRS','DMFG','Примечание'],
+  xr:(r,i)=>{const L=num(r.t)-num(r.f);const q=v=>num(v)==null||!L?'':Math.round(num(v)/L*1000)/1000;return [i+1,r.date,r.dia,num(r.f),num(r.t),Math.round(L*100)/100,num(r.rec),q(r.rec),num(r.scr),q(r.scr),num(r.rqd),q(r.rqd),num(r.c1),num(r.c2),num(r.c3),r.irs,num(r.dmfg),r.note]}},
+ surv:{t:'Инклинометрия',sheet:'Инклинометрия',
+  fields:[F('d','Глубина замера, м','num'),F('dip','Угол бурения, °','num'),F('az','Азимут магнитный, °','num'),F('note','Примечание','text',{wide:1})],
+  calc:(r,W)=>`Азимут истинный ${trueAz(r,W)??'—'}° (склонение ${fm(W.decl)}°)`,
+  head:['Глубина','Угол','Аз. магн.','Аз. истин.','Прим.'],row:(r,i,W)=>[fm(r.d),fm(r.dip,1),fm(r.az,1),trueAz(r,W)??'',r.note],rc:[0,1,2,3],
+  xh:['Глубина замера','Угол бурения','Азимут магнитный','Азимут истинный','Примечание'],xr:(r,i,W)=>[num(r.d),num(r.dip),num(r.az),trueAz(r,W),r.note],sortK:'d'},
+ boxes:{t:'Опись ящиков',sheet:'Опись_ящиков',iv:1,
+  fields:[F('n','№ ящика','num'),F('f','От, м','num'),F('t','До, м','num'),F('note','Примечание','text',{wide:1})],
+  head:['№','От','До','Длина','Прим.'],row:r=>[r.n,fm(r.f),fm(r.t),fm(num(r.t)-num(r.f)),r.note],rc:[0,1,2,3],
+  xh:['Номер ящика','от','до','м','Примечание'],xr:r=>[num(r.n),num(r.f),num(r.t),Math.round((num(r.t)-num(r.f))*100)/100,r.note]},
+ lith:{t:'Литология',sheet:'Литология',iv:1,desc:'lith',
+  fields:[F('f','От, м','num'),F('t','До, м','num'),F('r1','Порода 1','code',{c:'rock'}),F('r2','Порода 2','code',{c:'rock'}),F('c1','Цвет 1','code',{c:'color'}),F('c2','Цвет 2 (оттенок)','code',{c:'color'}),F('sh','Тон','code',{c:'shade'}),F('st','Структура','code',{c:'struct'}),F('tx','Текстура','code',{c:'texture'}),F('fr','Трещиноватость','code',{c:'fract'}),F('ang','Угол контакта, °','num'),F('w','Выветривание','code',{c:'weath'}),F('add','Дополнение','area',{wide:1})],
+  head:['Интервал','Длина','Порода','Описание'],row:r=>[iv(r),fm(num(r.t)-num(r.f)),r.r1,DESC.lith(r)],rc:[1],
+  xh:['от','до','длина','порода_1','порода_2','цвет_1','цвет_2','оттенок_1','структура','текстура','трещины','угол конт.','выветривание','дополнение','описание строки','код'],
+  xr:(r,i)=>[num(r.f),num(r.t),Math.round((num(r.t)-num(r.f))*100)/100,r.r1,r.r2,r.c1,r.c2,r.sh,r.st,r.tx,num(r.fr),num(r.ang),r.w,r.add,DESC.lith(r),i+1]},
+ alt:{t:'Изменение',sheet:'Изменение',iv:1,desc:'alt',
+  fields:[F('f','От, м','num'),F('t','До, м','num'),...[1,2,3].flatMap(i=>[F('a'+i,'Изменение '+i,'code',{c:'alt'}),F('i'+i,'Степень '+i,'code',{c:'altInt'}),F('y'+i,'Тип '+i,'code',{c:'altType'})]),F('add','Дополнение','area',{wide:1})],
+  head:['Интервал','Изменения','Описание'],row:r=>[iv(r),[r.a1,r.a2,r.a3].filter(Boolean).join(' '),DESC.alt(r)],
+  xh:['от','до','длина','изм_1','степ_1','тип_1','изм_2','степ_2','тип_2','изм_3','степ_3','тип_3','дополнение','описание строки','код'],
+  xr:(r,i)=>[num(r.f),num(r.t),Math.round((num(r.t)-num(r.f))*100)/100,r.a1,r.i1,r.y1,r.a2,r.i2,r.y2,r.a3,r.i3,r.y3,r.add,DESC.alt(r),i+1]},
+ vein:{t:'Под интервал',sheet:'Под_интервал',iv:1,desc:'vein',
+  fields:[F('f','От, м','num'),F('t','До, м','num'),F('form','Образование','code',{c:'veinForm'}),F('comp','Состав','code',{c:'veinComp'}),F('qty','Кол-во (напр. 1-4 на 1 пг.м)','text'),F('a1','Угол к о.к. от, °','num'),F('a2','Угол к о.к. до, °','num'),F('add','Дополнение','area',{wide:1})],
+  head:['Интервал','Состав','Описание'],row:r=>[iv(r),[r.form,r.comp].filter(Boolean).join(' '),DESC.vein(r)],
+  xh:['от','до','длина','образование','состав','кол-во','от ','до ','дополнение','описание строки','код'],
+  xr:(r,i)=>[num(r.f),num(r.t),Math.round((num(r.t)-num(r.f))*100)/100,r.form,r.comp,r.qty,num(r.a1),num(r.a2),r.add,DESC.vein(r),i+1]},
+ tect:{t:'Тектоника',sheet:'Тектоника',iv:1,desc:'tect',
+  fields:[F('f','От, м','num'),F('t','До, м','num'),F('type','Тип','code',{c:'tect'}),F('fill','Заполнение','code',{c:'tectFill'}),F('qty','Кол-во','text'),F('ang','Угол к о.к., °','num'),F('add','Дополнение','area',{wide:1})],
+  head:['Интервал','Тип','Описание'],row:r=>[iv(r),r.type,DESC.tect(r)],
+  xh:['от','до','длина','тип','напол-е','кол-во','угол','дополнение','описание строки','код'],
+  xr:(r,i)=>[num(r.f),num(r.t),Math.round((num(r.t)-num(r.f))*100)/100,r.type,r.fill,r.qty,num(r.ang),r.add,DESC.tect(r),i+1]},
+ min:{t:'Минер-ция',sheet:'Минер-ция',iv:1,desc:'min',
+  fields:[F('f','От, м','num'),F('t','До, м','num'),...[1,2,3].flatMap(i=>[F('m'+i,'Минерал '+i,'code',{c:'min'}),F('y'+i,'Форма '+i,'code',{c:'minForm'}),F('i'+i,'Интенсивность '+i,'code',{c:'minInt'})]),F('add','Дополнение','area',{wide:1})],
+  head:['Интервал','Минералы','Описание'],row:r=>[iv(r),[r.m1,r.m2,r.m3].filter(Boolean).join(' '),DESC.min(r)],
+  xh:['от','до','длина','минер_1','тип_1','степ_1','минер_2','тип_2','степ_2','минер_3','тип_3','степ_3','дополнение','описание строки','код'],
+  xr:(r,i)=>[num(r.f),num(r.t),Math.round((num(r.t)-num(r.f))*100)/100,r.m1,r.y1,r.i1,r.m2,r.y2,r.i2,r.m3,r.y3,r.i3,r.add,DESC.min(r),i+1]},
+ samples:{t:'Опробование',sheet:'Опробование',noSort:1,carry:['mat','order','lab'],
+  fields:[F('id','Номер пробы','text'),F('type','Тип пробы','sel',{o:'sampleType'}),F('f','От, м','num'),F('t','До, м','num'),F('core','Длина керна, м','num'),F('wt','Вес, кг','num'),F('mat','Материал','sel',{o:'material'}),F('ctrl','Контрольный образец / CRM','ctrl'),F('order','Наряд-заказ','text'),F('lab','Лаборатория','sel',{o:'lab'}),F('note','Примечание','text',{wide:1})],
+  calc:r=>isQC(r)?'Контрольная проба: интервал не заполняется':`Длина пробы ${fm(num(r.t)-num(r.f))||'—'} м`,
+  head:['№','Номер пробы','Интервал','Длина','Вес','Тип','Контроль'],row:(r,i)=>[i+1,r.id,isQC(r)?'':iv(r),isQC(r)?'':fm(num(r.t)-num(r.f)),fm(r.wt),r.type==='Original sample'?'':r.type,r.ctrl],rc:[0,3,4],
+  xh:['№ п/п','Номер пробы','от','до','длина','Длина керна','Вес','Тип пробы','Материал пробы','Номер контрольного образца','Номер наряд-заказа','Лаборатория','Примечание'],
+  xr:(r,i)=>{const L=isQC(r)?'':Math.round((num(r.t)-num(r.f))*100)/100;return [i+1,r.id,num(r.f),num(r.t),L,num(r.core),num(r.wt),r.type,r.mat,r.ctrl,r.order,r.lab,r.note]}},
+ sg:{t:'Удельный вес',sheet:'Удельный_вес',iv:1,
+  fields:[F('f','От, м','num'),F('t','До, м','num'),F('rock','Порода','code',{c:'rock'}),F('dry','Вес сухого образца, г','num'),F('wet','Вес образца в воде, г','num')],
+  calc:(r,W)=>`Удельный вес ${fm(sgv(r,W),3)||'—'} г/см³ (${W.sgMode==='arch'?'сух ÷ (сух − в воде)':'как в шаблоне: сух ÷ в воде'})`,
+  head:['Интервал','Порода','Сух., г','В воде, г','Уд. вес'],row:(r,i,W)=>[iv(r),r.rock,fm(r.dry),fm(r.wet),fm(sgv(r,W),3)],rc:[2,3,4],
+  xh:['от','до','длина','порода','Вес сухого образца (г)','Вес образца в воде, (г)','Удельный вес'],xr:(r,i,W)=>[num(r.f),num(r.t),Math.round((num(r.t)-num(r.f))*100)/100,r.rock,num(r.dry),num(r.wet),sgv(r,W)]}
+};
+const SUB=['alt','vein','tect','min'];
+const ORDER=['info','surv','boxes','sg','runs','lith','alt','vein','tect','min','samples','geol','acts','check','export'];
+const TABN={info:'Информация по скважине',geol:'ГеолОпис',acts:'Акты',check:'Проверка',export:'Выгрузка'};
+
+/* ---------- хранилище: планшет + общий сервер ---------- */
+const LS='kern.v1';let ST={wells:{},deleted:{}};
+try{const x=JSON.parse(localStorage.getItem(LS)||'null');if(x&&x.wells)ST=x;ST.deleted=ST.deleted||{}}catch(e){}
+let db=null,dirty=new Set(),timer=null,writing=false,online=false;
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(ST))}catch(e){toast('Память планшета заполнена — сделайте выгрузку JSON')}};
+function setSync(cls,txt){const s=$('#sync');s.innerHTML=`<span class="dot ${cls}"></span><span>${esc(txt)}</span>`}
+function touch(W){W.updatedAt=Date.now();dirty.add(W.id);saveLocal();schedule()}
+function schedule(){if(!db){setSync('','Сохранено на этом устройстве');return}setSync('busy','Сохранение…');clearTimeout(timer);timer=setTimeout(flush,1200)}
+async function flush(){if(!db||writing)return;writing=true;let cur_id=null;
+ try{for(const id of [...dirty]){cur_id=id;dirty.delete(id);const ref=db.collection('wells').doc(id);
+   if(ST.wells[id])await ref.set(JSON.parse(JSON.stringify(ST.wells[id])));else await ref.delete()}
+   cur_id=null;setSync(dirty.size?'busy':'ok',dirty.size?'Сохранение…':'Сохранено на сервере')}
+ catch(e){if(cur_id)dirty.add(cur_id);if(e&&e.code==='quota_exceeded')toast('Место на сервере закончилось — сделайте выгрузку JSON');
+   setSync('off','Нет связи — сохранено на планшете');setTimeout(flush,15000)}
+ finally{writing=false;if(dirty.size&&cur_id==null)setTimeout(flush,800)}}
+async function connect(){
+ try{db=await claude.use('db')}catch(e){db=null}
+ if(!db){setSync('','Сохранено только на этом устройстве');return}
+ setSync('busy','Подключение…');const to=setTimeout(()=>setSync('off','Нет связи — сохранено на планшете'),10000);
+ for(const id in ST.wells)dirty.add(id);for(const id in ST.deleted)dirty.add(id);
+ db.collection('wells').onSnapshot(snap=>{clearTimeout(to);let ch=false;
+   for(const d of snap.docs){const r=d.data();if(!r||ST.deleted[d.id])continue;const l=ST.wells[d.id];
+     if(!l||(r.updatedAt||0)>(l.updatedAt||0)){ST.wells[d.id]=JSON.parse(JSON.stringify(r));dirty.delete(d.id);ch=true}}
+   for(const c of snap.docChanges())if(c.type==='removed'&&!dirty.has(c.doc.id)&&!snap.docs.some(d=>d.id===c.doc.id)){delete ST.wells[c.doc.id];ch=true}
+   if(ch){saveLocal();if(!edOpen)render()}
+   if(!snap.metadata.fromCache){online=true;if(!dirty.size)setSync('ok','Сохранено на сервере');flush()}
+ },e=>{clearTimeout(to);setSync('off','Сервер недоступен — сохранено на планшете')});
+}
+
+/* ---------- состояние экрана ---------- */
+let cur=null,tab='info',edOpen=false,lastDel=null;
+const W=()=>ST.wells[cur];
+function go(id,t){cur=id;if(t)tab=t;render();scrollTo(0,0)}
+$('#home').onclick=()=>go(null);
+function toast(msg,undo){const o=$('.toast');if(o)o.remove();const t=document.createElement('div');t.className='toast';t.innerHTML=`<span>${esc(msg)}</span>`;
+ if(undo){const b=document.createElement('button');b.textContent='Отменить';b.onclick=()=>{undo();t.remove()};t.append(b)}document.body.append(t);setTimeout(()=>t.remove(),6000)}
+
+/* ---------- сводки ---------- */
+const depth=w=>Math.max(num(w.fDepth)||0,num(w.pDepth)||0,...['runs','lith','boxes'].flatMap(k=>(w[k]||[]).map(r=>num(r.t)||0)));
+const sorted=(w,k)=>{const a=[...(w[k]||[])];if(!S[k].noSort){const sk=S[k].sortK||'f';a.sort((x,y)=>(num(x[sk])??1e9)-(num(y[sk])??1e9))}return a};
+const covered=(w,k)=>(w[k]||[]).reduce((s,r)=>s+Math.max(0,(num(r.t)||0)-(num(r.f)||0)),0);
+function qc(w){const s=w.samples||[];const c=t=>s.filter(r=>r.type===t).length;const o=c('Original sample');
+ return {o,crm:c('CRM'),bl:c('Blanc'),ab:c('Abrasion duplicate'),cr:c('Crushing duplicate'),tw:c('Twin sample'),all:s.length,p:x=>o?Math.round(x/o*1000)/10+'%':'—'}}
+
+/* ---------- проверка ---------- */
+function issues(w){const out=[];const D=num(w.fDepth)||depth(w);const add=(k,lvl,msg,id)=>out.push({k,lvl,msg,id});
+ for(const k of ['runs','lith','boxes','alt','vein','tect','min','sg']){const a=sorted(w,k);
+  a.forEach(r=>{const f=num(r.f),t=num(r.t);if(f==null||t==null)add(k,'e',`${S[k].t}: не заполнен интервал`,r._id);
+   else{if(t<=f)add(k,'e',`${S[k].t} ${iv(r)}: «до» не больше «от»`,r._id);if(D&&t>D+0.001)add(k,'w',`${S[k].t} ${iv(r)}: глубже принятой глубины ${fm(D)} м`,r._id)}});
+  if(['runs','lith','boxes'].includes(k)){let p=0;a.forEach(r=>{const f=num(r.f),t=num(r.t);if(f==null||t==null)return;
+    if(f>p+0.001)add(k,'e',`${S[k].t}: пропуск ${fm(p)}–${fm(f)} м`,r._id);if(f<p-0.001)add(k,'e',`${S[k].t}: перекрытие на ${fm(f)}–${fm(Math.min(p,t))} м`,r._id);p=Math.max(p,t)});
+   if(a.length&&D&&p<D-0.001)add(k,'w',`${S[k].t}: описано до ${fm(p)} м из ${fm(D)} м`)}}
+ (w.runs||[]).forEach(r=>{const L=num(r.t)-num(r.f);if(num(r.rec)>L+0.001)add('runs','e',`Рейс ${iv(r)}: выход керна больше длины рейса`,r._id);
+  if(num(r.rqd)>num(r.rec)+0.001)add('runs','e',`Рейс ${iv(r)}: RQD больше выхода керна`,r._id);if(num(r.rec)!=null&&L&&num(r.rec)/L<0.85)add('runs','w',`Рейс ${iv(r)}: выход керна ${pct(r.rec,L)} (ниже 85%)`,r._id)});
+ (w.lith||[]).forEach(r=>{if(!r.r1)add('lith','e',`Литология ${iv(r)}: не указана порода`,r._id)});
+ const LI=sorted(w,'lith').filter(x=>num(x.f)!=null&&num(x.t)!=null);
+ if(LI.length)for(const k of SUB)for(const r of w[k]||[]){const f=num(r.f),t=num(r.t);if(f==null||t==null)continue;
+  const host=LI.find(x=>f>=num(x.f)-0.001&&f<num(x.t)-0.001);
+  if(!host){add(k,'w',`${S[k].t} ${iv(r)}: не попадает ни в один интервал литологии — в ГеолОпис не выведется`,r._id);continue}
+  const cut=LI.map(x=>num(x.f)).filter(c=>c>f+0.001&&c<t-0.001);
+  if(cut.length)add(k,'w',`${S[k].t} ${iv(r)}: пересекает границу литологии на ${cut.map(c=>fm(c)).join(', ')} м — в ГеолОпис попадёт только в слой ${iv(host)}`,r._id)}
+ const ids={};let p=0;const orig=(w.samples||[]).filter(r=>!isQC(r)).sort((a,b)=>num(a.f)-num(b.f));
+ (w.samples||[]).forEach(r=>{if(ids[r.id])add('samples','e',`Проба ${r.id}: номер повторяется`,r._id);ids[r.id]=1;
+  if(r.type==='CRM'&&!r.ctrl)add('samples','e',`Проба ${r.id}: не указан номер стандарта CRM`,r._id);
+  if(/duplicate|Twin/.test(r.type)&&!r.ctrl)add('samples','e',`Проба ${r.id}: дубликат без исходной пробы`,r._id)});
+ orig.forEach(r=>{const f=num(r.f),t=num(r.t);if(f==null||t==null){add('samples','e',`Проба ${r.id}: нет интервала`,r._id);return}
+  if(f<p-0.001)add('samples','e',`Проба ${r.id}: перекрывает предыдущую`,r._id);if(t-f>1.5)add('samples','w',`Проба ${r.id}: длина ${fm(t-f)} м (больше 1,5 м)`,r._id);
+  if(num(r.core)>t-f+0.001)add('samples','w',`Проба ${r.id}: длина керна больше интервала`,r._id);p=Math.max(p,t)});
+ const q=qc(w);if(q.o>20&&q.crm/q.o<0.03)add('samples','w',`Стандартов CRM ${q.p(q.crm)} — меньше 3%`);if(q.o>20&&q.bl/q.o<0.03)add('samples','w',`Бланков ${q.p(q.bl)} — меньше 3%`);
+ const az=num(w.fAz);const bad=(w.surv||[]).map(r=>{const t=trueAz(r,w);if(az==null||t==null)return null;let d=Math.abs(t-az)%360;d=Math.min(d,360-d);return d>10?{r,t,d}:null}).filter(Boolean);
+ if(bad.length){const t0=bad.map(x=>x.t),mx=Math.max(...bad.map(x=>x.d));add('surv','w',`Инклинометрия: в ${bad.length} замерах истинный азимут ${Math.min(...t0)}–${Math.max(...t0)}° расходится с паспортным ${fm(az)}° (до ${Math.round(mx)}°). Проверьте азимут в паспорте или склонение`,bad[0].r._id)}
+ return out}
+
+/* ---------- геологическая колонка ---------- */
+const HEX={BF:'#8b5a2b',BK:'#2b2b2b',BN:'#7a5236',BU:'#4a6fa5',CL:'#d9dee2',CR:'#e8dcb5',GN:'#5f8a5a',GY:'#8d9297',PK:'#d9a0a8',RD:'#b5473a',WH:'#eef0f1',YW:'#d9c15a',GO:'#c9a43a',OL:'#7f8a45',OR:'#d9853b',PP:'#7d2a3a',MV:'#8e6a9e'};
+function shadeHex(h,sh){const n=parseInt(h.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const k=sh==='DK'?0.72:sh==='LT'?1.25:1;
+ const f=v=>Math.max(0,Math.min(255,Math.round(sh==='LT'?v+(255-v)*0.35:v*k)));return `rgb(${f(r)},${f(g)},${f(b)})`}
+let ro=null;
+function drawLogH(s,w,Wd,H){const D=Math.max(depth(w),10),x0=52,x1=Wd-10,px=(x1-x0)/D,x=v=>x0+v*px;let g='';
+ const T={l:[16,44],r:[66,22],s:[94,16]};const lab=(t,y)=>`<text x="0" y="${y}" font-size="11" fill="currentColor" fill-opacity=".6">${t}</text>`;
+ g+=lab('порода',T.l[0]+T.l[1]/2+4)+lab('выход',T.r[0]+T.r[1]/2+4)+lab('пробы',T.s[0]+T.s[1]/2+4);
+ const step=D>400?50:D>150?25:D>60?10:5;
+ for(let d=0;d<=D;d+=step){g+=`<line x1="${x(d)}" x2="${x(d)}" y1="${T.l[0]-4}" y2="${T.s[0]+T.s[1]+4}" stroke="currentColor" stroke-opacity=".12"/>`;if(px*step>28||d%(step*2)==0)g+=`<text x="${x(d)}" y="${T.s[0]+T.s[1]+18}" text-anchor="middle" font-size="11" fill="currentColor" fill-opacity=".6">${d}</text>`}
+ for(const r of w.lith||[]){const f=num(r.f),t=num(r.t);if(f==null||t==null||t<=f)continue;const ww=(t-f)*px;const col=shadeHex(HEX[r.c1]||'#a7adb2',r.sh);
+  g+=`<g class="hit" data-k="lith" data-id="${esc(r._id)}"><rect x="${x(f)}" y="${T.l[0]}" width="${Math.max(ww,1)}" height="${T.l[1]}" fill="${col}" stroke="#fff" stroke-opacity=".7"/>`+(ww>30?`<text x="${x(f)+ww/2}" y="${T.l[0]+T.l[1]/2+4}" text-anchor="middle" font-size="11" font-weight="600" fill="${['BK','BN','PP','BF'].includes(r.c1)||r.sh==='DK'?'#fff':'#16191c'}">${esc(r.r1)}</text>`:'')+`</g>`}
+ for(const r of w.runs||[]){const f=num(r.f),t=num(r.t),L=t-f;if(f==null||t==null||L<=0)continue;const k=Math.min(1,(num(r.rec)||0)/L);
+  g+=`<rect class="hit" data-k="runs" data-id="${esc(r._id)}" x="${x(f)}" y="${T.r[0]+T.r[1]*(1-k)}" width="${Math.max(L*px-0.5,0.5)}" height="${T.r[1]*k}" fill="${k<0.85?'#d9a441':'#5f676f'}"/>`}
+ for(const r of w.samples||[]){if(isQC(r))continue;const f=num(r.f),t=num(r.t);if(f==null||t==null)continue;
+  g+=`<rect class="hit" data-k="samples" data-id="${esc(r._id)}" x="${x(f)+0.5}" y="${T.s[0]}" width="${Math.max((t-f)*px-1,0.6)}" height="${T.s[1]}" fill="#e0591b" fill-opacity=".75"/>`}
+ s.innerHTML=g}
+function drawLog(){const s=$('#log');if(!s||!cur)return;const w=W();const Wd=s.clientWidth,H=s.clientHeight;if(!Wd||!H)return;if(Wd>H*1.6)return drawLogH(s,w,Wd,H);
+ const D=Math.max(depth(w),10),top=14,bot=10,ph=(H-top-bot)/D,y=v=>top+v*ph;const narrow=H<260;
+ const x0=34,lw=Math.max(60,Wd*0.34),x1=x0+lw+8,rw=Math.max(30,Wd*0.18),x2=x1+rw+8,sw=Wd-x2-8;let g='';
+ const step=D>400?50:D>150?20:D>60?10:5;
+ for(let d=0;d<=D;d+=step){g+=`<line x1="${x0-4}" x2="${Wd-6}" y1="${y(d)}" y2="${y(d)}" stroke="currentColor" stroke-opacity=".12"/>`;if(!narrow||d%(step*2)==0)g+=`<text x="${x0-6}" y="${y(d)+4}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".6">${d}</text>`}
+ for(const r of w.lith||[]){const f=num(r.f),t=num(r.t);if(f==null||t==null||t<=f)continue;const h=(t-f)*ph;const col=shadeHex(HEX[r.c1]||'#a7adb2',r.sh);
+  g+=`<g class="hit" data-k="lith" data-id="${esc(r._id)}"><rect x="${x0}" y="${y(f)}" width="${lw}" height="${Math.max(h,1)}" fill="${col}" stroke="#fff" stroke-opacity=".7" stroke-width="1"/>`+(h>15?`<text x="${x0+lw/2}" y="${y(f)+h/2+4}" text-anchor="middle" font-size="12" font-weight="600" font-family="Barlow Condensed,Arial Narrow,sans-serif" fill="${['BK','BN','PP','BF'].includes(r.c1)||r.sh==='DK'?'#fff':'#16191c'}">${esc(r.r1)}</text>`:'')+`</g>`}
+ for(const r of w.runs||[]){const f=num(r.f),t=num(r.t),L=t-f;if(f==null||t==null||L<=0)continue;const k=Math.min(1,(num(r.rec)||0)/L);
+  g+=`<rect x="${x1}" y="${y(f)}" width="${rw}" height="${Math.max(L*ph-0.5,0.5)}" fill="currentColor" fill-opacity=".08"/><rect class="hit" data-k="runs" data-id="${esc(r._id)}" x="${x1}" y="${y(f)}" width="${rw*k}" height="${Math.max(L*ph-0.5,0.5)}" fill="${k<0.85?'#d9a441':'#5f676f'}"/>`}
+ for(const r of w.samples||[]){if(isQC(r))continue;const f=num(r.f),t=num(r.t);if(f==null||t==null)continue;
+  g+=`<rect class="hit" data-k="samples" data-id="${esc(r._id)}" x="${x2}" y="${y(f)+0.5}" width="${sw}" height="${Math.max((t-f)*ph-1,0.6)}" fill="#e0591b" fill-opacity=".75"/>`}
+ if(!narrow)g+=`<text x="${x0}" y="10" font-size="11" fill="currentColor" fill-opacity=".6">порода</text><text x="${x1}" y="10" font-size="11" fill="currentColor" fill-opacity=".6">выход</text><text x="${x2}" y="10" font-size="11" fill="currentColor" fill-opacity=".6">пробы</text>`;
+ s.innerHTML=g}
+
+/* ---------- закреплённые шапки ---------- */
+function pin(){const r=document.documentElement.style,top=$('.top'),tb=$('.tabs'),bar=$('#pane>.bar');
+ r.setProperty('--h1',(getComputedStyle(top).position==='sticky'?top.offsetHeight:0)+'px');
+ if(tb)r.setProperty('--h2',tb.offsetHeight+'px');if(bar)r.setProperty('--h3',bar.offsetHeight+'px')}
+addEventListener('resize',pin);
+
+/* ---------- отрисовка ---------- */
+function render(){const app=$('#app');$('#home').hidden=!cur;
+ if(!cur||!W()){cur=null;$('#ttl').textContent='Документация керна';$('#subttl').textContent='Скважины';app.innerHTML=homeHTML();bindHome();return}
+ const w=W();$('#ttl').textContent=w.hole||'Без номера';$('#subttl').textContent=[w.deposit,w.area!==w.deposit?w.area:'',fm(depth(w))+' м'].filter(Boolean).join(' · ');
+ const iss=issues(w);
+ app.innerHTML=`<div class="wrap"><aside class="side"><h3>Колонка скважины</h3><div class="legend"><span>Нажмите на интервал, чтобы открыть</span></div><div class="fig"><svg id="log" role="img" aria-label="Геологическая колонка"></svg></div></aside>
+ <main class="main"><nav class="tabs" role="tablist">${ORDER.map(k=>{const n=S[k]?(w[k]||[]).length:'';const e=k==='check'&&iss.some(i=>i.lvl==='e');
+  return `<button class="tab ${k===tab?'on':''}" data-t="${k}" role="tab">${S[k]?S[k].t:TABN[k]}${n!==''?`<span class="n">${n}</span>`:''}${k==='check'?`<span class="n">${iss.length}</span>`:''}${e?'<span class="e"></span>':''}</button>`}).join('')}</nav>
+ <section id="pane">${pane(w,iss)}</section></main></div>`;
+ app.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
+ const on=app.querySelector('.tab.on');if(on)on.scrollIntoView({block:'nearest',inline:'center'});
+ bindPane(w);pin();if(ro)ro.disconnect();ro=new ResizeObserver(drawLog);ro.observe($('#log'));
+ $('#log').onclick=e=>{const h=e.target.closest('.hit');if(h){tab=h.dataset.k;openEd(h.dataset.k,h.dataset.id)}}}
+
+function homeHTML(){const ws=Object.values(ST.wells).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+ return `<main class="main home" style="max-width:1240px;margin:auto"><div class="bar"><h2>Скважины</h2><button class="btn" id="imp">Загрузить JSON</button><button class="btn pri" id="new">+ Новая скважина</button></div>
+ ${ws.length?`<div class="cards">${ws.map(w=>{const D=num(w.fDepth)||depth(w)||1;const c=Math.min(1,covered(w,'lith')/D);const q=qc(w);
+  return `<button class="card" data-id="${esc(w.id)}"><h3>${esc(w.hole||'Без номера')}</h3><span class="m">${esc([w.deposit,w.purpose,w.dtype].filter(Boolean).join(' · '))}</span>
+  <span class="m">Глубина ${fm(D)} м · рейсов ${(w.runs||[]).length} · проб ${q.all}</span><span class="m">Описано ${Math.round(c*100)}%</span><span class="meter"><i style="width:${c*100}%"></i></span>
+  <span class="m">${esc(w.staff?.logger||'')}${w.logStart?' · с '+esc(w.logStart):''}</span></button>`}).join('')}</div>`
+ :`<div class="empty" style="margin-top:20px"><p>Скважин пока нет.</p><p><button class="btn pri" id="new2">+ Новая скважина</button></p></div>`}
+ <input type="file" id="file" accept=".json,application/json" hidden></main>`}
+function bindHome(){const nw=()=>newWell();$('#new')&&($('#new').onclick=nw);$('#new2')&&($('#new2').onclick=nw);
+ $('#demo')&&($('#demo').onclick=()=>{const w=JSON.parse(JSON.stringify(SAMPLE));w.id='w'+uid();prepIds(w);ST.wells[w.id]=w;touch(w);go(w.id,'info')});
+ document.querySelectorAll('.card').forEach(c=>c.onclick=()=>go(c.dataset.id,'info'));
+ $('#imp').onclick=()=>$('#file').click();$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const x=JSON.parse(await f.text());const list=Array.isArray(x)?x:x.wells?Object.values(x.wells):[x];let n=0;
+   for(const w of list){if(!w||!w.hole)continue;w.id=w.id||'w'+uid();prepIds(w);ST.wells[w.id]=w;delete ST.deleted[w.id];touch(w);n++}toast(`Загружено скважин: ${n}`);render()}catch(err){toast('Файл не читается как JSON')}}}
+function prepIds(w){for(const k in S)(w[k]=w[k]||[]).forEach(r=>r._id=r._id||uid())}
+function newWell(){const w={id:'w'+uid(),hole:'',deposit:C.deposit[0]?.[0]||'',area:'',purpose:'ПОР',decl:6,sgMode:'template',dtype:'DDH',staff:{},lab:C.lab[0]||'',start:new Date().toISOString().slice(0,10)};
+ prepIds(w);ST.wells[w.id]=w;delete ST.deleted[w.id];touch(w);go(w.id,'info')}
+
+/* ---------- панели ---------- */
+function pane(w,iss){
+ if(tab==='info')return infoHTML(w);if(tab==='geol')return geolHTML(w);if(tab==='acts')return actsHTML(w);if(tab==='check')return checkHTML(w,iss);if(tab==='export')return exportHTML(w);
+ const s=S[tab],a=sorted(w,tab);const rc=s.rc||[];
+ const qcb=tab==='samples'?`<button class="btn" data-qc="CRM">+ CRM</button><button class="btn" data-qc="Blanc">+ Бланк</button><button class="btn" data-qc="Abrasion duplicate">+ Дубл. истир.</button><button class="btn" data-qc="Crushing duplicate">+ Дубл. дробл.</button>`:'';
+ let info='';if(tab==='samples'){const q=qc(w);info=`<div class="kpi"><div><b>${q.o}</b><span>рядовых</span></div><div><b>${q.crm}</b><span>CRM · ${q.p(q.crm)}</span></div><div><b>${q.bl}</b><span>бланков · ${q.p(q.bl)}</span></div><div><b>${q.ab+q.cr+q.tw}</b><span>дубликатов · ${q.p(q.ab+q.cr+q.tw)}</span></div><div><b>${q.all}</b><span>всего</span></div></div>`}
+ if(tab==='runs'&&a.length){const L=a.reduce((x,r)=>x+(num(r.t)-num(r.f)||0),0),R=a.reduce((x,r)=>x+(num(r.rec)||0),0);info=`<div class="kpi"><div><b>${fm(L)} м</b><span>пробурено</span></div><div><b>${pct(R,L)}</b><span>средний выход керна</span></div></div>`}
+ return `<div class="bar"><h2>${s.t}</h2>${qcb}<button class="btn pri" id="add">+ Добавить</button></div>${info}
+ ${a.length?`<div class="${tab==='samples'||tab==='runs'?'scroll':''}"><table class="stack"><thead><tr>${s.head.map((h,i)=>`<th class="${rc.includes(i)?'r':''}">${h}</th>`).join('')}</tr></thead><tbody>
+ ${a.map((r,i)=>`<tr data-id="${esc(r._id)}" class="${tab==='samples'&&isQC(r)?'qc':''}">${s.row(r,i,w).map((v,j)=>{const h=s.head[j];
+   const code=['Порода','Диам.','IRS'].includes(h);return `<td class="${rc.includes(j)?'r':''}${h==='Описание'?' desc':''}">${v!==''&&v!=null&&code?`<span class="code">${esc(v)}</span>`:esc(v)}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>`
+ :`<div class="empty">Записей пока нет. Нажмите «+ Добавить».</div>`}`}
+function bindPane(w){const p=$('#pane');if(!p)return;
+ if(tab==='info'){p.querySelectorAll('[data-w]').forEach(el=>el.oninput=el.onchange=()=>{const k=el.dataset.w;const v=el.value;
+   if(k.startsWith('staff.')){w.staff=w.staff||{};w.staff[k.slice(6)]=v}else w[k]=v;
+   if(k==='hole'){$('#ttl').textContent=v||'Без номера'}touch(w);if(['fDepth','pDepth'].includes(k))drawLog()});
+  $('#delw').onclick=()=>{const copy=JSON.parse(JSON.stringify(w));delete ST.wells[w.id];ST.deleted[w.id]=Date.now();dirty.add(w.id);saveLocal();schedule();go(null);
+   toast(`Скважина ${copy.hole||''} удалена`,()=>{ST.wells[copy.id]=copy;delete ST.deleted[copy.id];touch(copy);render()})};return}
+ if(tab==='check'){p.querySelectorAll('[data-k]').forEach(li=>li.onclick=()=>{tab=li.dataset.k;if(li.dataset.id)openEd(li.dataset.k,li.dataset.id);else render()});return}
+ if(tab==='export'){bindExport(w);return}
+ if(tab==='geol')return;
+ if(tab==='acts'){bindActs(w);return}
+ p.querySelectorAll('tbody tr').forEach(tr=>tr.onclick=()=>openEd(tab,tr.dataset.id));$('#add').onclick=()=>openEd(tab,null);
+ p.querySelectorAll('[data-qc]').forEach(b=>b.onclick=()=>openEd('samples',null,b.dataset.qc))}
+
+const opt=(set,v)=>`<option value="">—</option>`+(C[set]||[]).map(r=>`<option value="${esc(r[0])}" ${String(r[0])===String(v??'')?'selected':''}>${esc(r[0])}${r[1]?' — '+esc(r[1]):''}</option>`).join('');
+const optL=(list,v)=>`<option value="">—</option>`+list.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')+(v&&!list.includes(v)?`<option selected>${esc(v)}</option>`:'');
+function infoHTML(w){const I=(k,l,t='text',o={})=>{const v=k.startsWith('staff.')?(w.staff||{})[k.slice(6)]:w[k];
+  return `<label class="f ${o.wide?'wide':''}">${l}${t==='sel'?`<select data-w="${k}">${o.set?opt(o.set,v):optL(o.list,v)}</select>`:`<input data-w="${k}" type="${t==='date'?'date':'text'}" ${t==='num'?'inputmode="decimal"':''} value="${esc(v??'')}">`}</label>`};
+ return `<div class="bar"><h2>Информация по скважине</h2></div><p class="hint">Изменения сохраняются сразу.</p>
+ <fieldset><legend>Расположение</legend><div class="grid">${I('hole','Номер скважины')}${I('company','Организация')}${I('deposit','Месторождение','sel',{list:C.deposit.map(r=>r[0])})}${I('area','Участок')}${I('mine','Шахта / карьер')}${I('horizon','Горизонт')}${I('profile','Профиль')}${I('purpose','Назначение бурения','sel',{set:'purpose'})}</div></fieldset>
+ <fieldset><legend>Даты</legend><div class="grid">${I('start','Начало бурения','date')}${I('end','Конец бурения','date')}${I('logStart','Начало документации','date')}${I('logEnd','Конец документации','date')}</div></fieldset>
+ <fieldset><legend>Проект</legend><div class="grid">${I('pE','Восток (Y)','num')}${I('pN','Север (X)','num')}${I('pZ','Отметка Z','num')}${I('pAz','Азимут, °','num')}${I('pDip','Угол наклона, °','num')}${I('pDepth','Глубина, м','num')}</div></fieldset>
+ <fieldset><legend>Факт</legend><div class="grid">${I('fE','Восток (Y)','num')}${I('fN','Север (X)','num')}${I('fZ','Отметка Z','num')}${I('fAz','Азимут, °','num')}${I('fDip','Угол наклона, °','num')}${I('fDepth','Принятая глубина, м','num')}${I('fDepthCtl','Глубина по контр. замеру, м','num')}${I('fDepthLog','Глубина по бур. журналу, м','num')}</div></fieldset>
+ <fieldset><legend>Бурение</legend><div class="grid">${I('rig','Буровой станок','sel',{list:C.rig.map(r=>r[0])})}${I('dtype','Тип бурения','sel',{set:'drillType'})}${I('dStart','Начальный диаметр','sel',{set:'diam'})}${I('dEnd','Конечный диаметр','sel',{set:'diam'})}${I('decl','Магнитное склонение, °','num')}</div></fieldset>
+ <fieldset><legend>Опробование и удельный вес</legend><div class="grid">${I('order','Наряд-заказ по умолчанию')}${I('lab','Лаборатория','sel',{list:C.lab})}<label class="f">Расчёт удельного веса<select data-w="sgMode"><option value="template" ${w.sgMode!=='arch'?'selected':''}>Как в шаблоне: сух ÷ в воде</option><option value="arch" ${w.sgMode==='arch'?'selected':''}>Метод Архимеда: сух ÷ (сух − в воде)</option></select></label></div></fieldset>
+ <fieldset><legend>Документация керна</legend><div class="grid">${I('staff.accepted','Скважину принял')}${I('staff.logger','Документатор')}${I('staff.checked','Документацию проверил')}${I('staff.surveyor','Маркшейдер')}${I('staff.driller','Буровой мастер')}${I('staff.geophys','Геофизик')}${I('staff.chief','Начальник ГРС')}</div></fieldset>
+ <p><button class="btn del" id="delw">Удалить скважину</button></p>`}
+function checkHTML(w,iss){const e=iss.filter(i=>i.lvl==='e').length;
+ return `<div class="bar"><h2>Проверка</h2></div>${iss.length?`<p class="hint">Ошибок ${e}, предупреждений ${iss.length-e}. Нажмите на строку, чтобы исправить.</p><ul class="iss">${iss.map(i=>`<li class="${i.lvl}" data-k="${i.k}" data-id="${esc(i.id||'')}"><b>${i.lvl==='e'?'Ошибка':'Внимание'}:</b> ${esc(i.msg)}</li>`).join('')}</ul>`:`<div class="empty">Ошибок не найдено.</div>`}`}
+function exportHTML(w){return `<div class="bar"><h2>Выгрузка</h2></div>
+ <fieldset><legend>Excel</legend><p class="hint">Файл .xlsx с листами и столбцами как в шаблоне, в том же порядке: Информация_по_скважине, Инклинометрия, Опись_ящиков, Удельный_вес, Рейсы, Литология, Изменение, Под_интервал, Тектоника, Минер-ция, Опробование, ГеолОпис.</p><button class="btn pri" id="xls">Скачать ${esc(w.hole||'скважину')}.xlsx</button></fieldset>
+ <fieldset><legend>Вставить в шаблон</legend><p class="hint">Копирует строки раздела в порядке столбцов шаблона. Вставьте в первую строку данных листа (Ctrl+V).</p><div style="display:flex;flex-wrap:wrap;gap:8px">${Object.keys(S).map(k=>`<button class="btn" data-cp="${k}">${S[k].sheet}</button>`).join('')}</div></fieldset>
+ <fieldset><legend>Резервная копия</legend><p class="hint">JSON со всеми данными скважины. Им же можно перенести скважину на другой планшет («Загрузить JSON» на главном экране).</p><button class="btn" id="json">Скачать JSON</button> <button class="btn" id="jsonall">Все скважины в JSON</button></fieldset>
+ <p class="note" id="exmsg"></p>`}
+
+/* ---------- редактор записи ---------- */
+function openEd(k,id,qcType){const w=W(),s=S[k];let r=id?(w[k]||[]).find(x=>x._id===id):null;const isNew=!r;
+ if(isNew){r={_id:uid()};const a=sorted(w,k);const last=k==='samples'?[...(w.samples||[])].reverse().find(x=>!isQC(x)):a[a.length-1];
+  if(s.iv&&k!=='boxes')r.f=last?num(last.t):0;if(k==='boxes'){r.f=last?num(last.t):0;r.n=a.length+1}
+  if(k==='surv')r.d=a.length?(num(a[a.length-1].d)||0)+10:0;
+  if(s.carry&&last)s.carry.forEach(c=>r[c]=last[c]);
+  if(SUB.includes(k)){const L=sorted(w,'lith').find(x=>num(x.f)>=(last?num(last.t):0)-0.001);if(L){r.f=num(L.f);r.t=num(L.t)}}
+  if(k==='samples'){r.id=nextId(w);r.type=qcType||'Original sample';r.f=last?num(last.t):0;r.order=r.order||w.order||'';r.lab=r.lab||w.lab||'';if(!r.mat)r.mat='Цельный керн';
+   if(qcType){r.f='';const m={CRM:'Стандарт',Blanc:'Бланк','Abrasion duplicate':'Дубликат истирания','Crushing duplicate':'Дубликат дробления'};r.mat=m[qcType]||r.mat;
+    if(/duplicate/.test(qcType)&&last)r.ctrl=last.id;if(qcType==='CRM'){const prev=[...w.samples].reverse().find(x=>x.type==='CRM');r.ctrl=prev?prev.ctrl:''}}}}
+ else r=JSON.parse(JSON.stringify(r));
+ edOpen=true;const ov=document.createElement('div');ov.className='ov';
+ const fld=f=>{const v=r[f.k]??'';let inp;
+  if(f.t==='code')inp=`<select data-k="${f.k}">${opt(f.c,v)}</select>`;
+  else if(f.t==='sel')inp=`<select data-k="${f.k}">${optL(C[f.o],v)}</select>`;
+  else if(f.t==='area')inp=`<textarea data-k="${f.k}">${esc(v)}</textarea>`;
+  else if(f.t==='ctrl')inp=`<input data-k="${f.k}" list="crm" value="${esc(v)}">`;
+  else inp=`<input data-k="${f.k}" type="${f.t==='date'?'date':'text'}" ${f.t==='num'?'inputmode="decimal"':''} value="${esc(v)}">`;
+  return `<label class="f ${f.wide?'wide':''}">${f.l}${inp}</label>`};
+ ov.innerHTML=`<div class="sheet" role="dialog" aria-modal="true"><h2>${isNew?'Новая запись':'Запись'} · ${s.t}</h2><div class="grid">${SUB.includes(k)?`<label class="f wide">Интервал литологии (подставит «от» и «до»)<select id="lsel"><option value="">— свой интервал —</option>${sorted(w,'lith').map(x=>`<option value="${esc(x._id)}" ${num(x.f)===num(r.f)&&num(x.t)===num(r.t)?'selected':''}>${esc(iv(x))} м · ${esc(x.r1)} ${esc(d1('rock',x.r1))}</option>`).join('')}</select></label>`:''}${s.fields.map(fld).join('')}</div>
+ <div class="prev" id="pv"></div><datalist id="crm">${C.crm.map(c=>`<option value="${esc(c[0])}">${c[1]} г/т ± ${c[2]}</option>`).join('')}${(w.samples||[]).filter(x=>!isQC(x)).slice(-30).map(x=>`<option value="${esc(x.id)}">`).join('')}</datalist>
+ <div class="act">${isNew?'':'<button class="btn del" id="ed-del">Удалить</button>'}<span class="sp"></span><button class="btn" id="ed-x">Отмена</button>${(s.iv||k==='samples'||k==='surv')?'<button class="btn" id="ed-n">Сохранить и следующая</button>':''}<button class="btn pri" id="ed-ok">Сохранить</button></div></div>`;
+ document.body.append(ov);
+ const read=()=>{ov.querySelectorAll('[data-k]').forEach(el=>r[el.dataset.k]=el.value.trim?el.value.trim():el.value)};
+ const prev=()=>{read();const t=[];if(s.desc)t.push(DESC[s.desc](r));if(s.calc)t.push(s.calc(r,w));const pv=ov.querySelector('#pv');pv.textContent=t.join(' — ');pv.hidden=!t.length};
+ const ls=ov.querySelector('#lsel');if(ls)ls.onchange=()=>{const x=(w.lith||[]).find(y=>y._id===ls.value);if(x){ov.querySelector('[data-k="f"]').value=fm(x.f);ov.querySelector('[data-k="t"]').value=fm(x.t)}prev()};
+ ov.addEventListener('input',prev);ov.addEventListener('change',prev);prev();
+ const close=()=>{ov.remove();edOpen=false;render()};
+ const save=()=>{read();if(s.iv&&k!=='samples'&&(num(r.f)==null||num(r.t)==null)){toast('Заполните «от» и «до»');return false}
+  for(const f of s.fields)if(f.t==='num'&&r[f.k]!==''&&num(r[f.k])==null){toast(`«${f.l}»: нужно число`);return false}
+  for(const f of s.fields)if(f.t==='num'&&num(r[f.k])!=null)r[f.k]=num(r[f.k]);
+  const ww=ST.wells[w.id]||w;if(ww!==w){ST.wells[w.id]=ww}ww[k]=ww[k]||[];const tgt=ww[k];const i=tgt.findIndex(x=>x._id===r._id);if(i>=0)tgt[i]=r;else tgt.push(r);touch(ww);return true;
+  w[k]=w[k]||[];const i2=w[k].findIndex(x=>x._id===r._id);if(i>=0)w[k][i]=r;else w[k].push(r);touch(w);return true};
+ ov.querySelector('#ed-ok').onclick=()=>{if(save())close()};
+ ov.querySelector('#ed-x').onclick=close;ov.onclick=e=>{if(e.target===ov)close()};
+ const n=ov.querySelector('#ed-n');if(n)n.onclick=()=>{if(save()){ov.remove();edOpen=false;render();openEd(k,null)}};
+ const dl=ov.querySelector('#ed-del');if(dl)dl.onclick=()=>{const i=w[k].findIndex(x=>x._id===r._id);const old=w[k][i];w[k].splice(i,1);touch(w);close();
+  toast('Запись удалена',()=>{w[k].splice(i,0,old);touch(w);render()})};
+ document.addEventListener('keydown',function esck(e){if(e.key==='Escape'&&edOpen){close();document.removeEventListener('keydown',esck)}});
+ const first=ov.querySelector(isNew&&s.iv?'[data-k="t"]':'[data-k]');if(first)setTimeout(()=>first.focus(),50)}
+function nextId(w){const h=w.hole||'S';let m=0;for(const r of w.samples||[]){const x=/(\d+)\s*$/.exec(r.id||'');if(x)m=Math.max(m,+x[1])}return `${h}_${String(m+1).padStart(3,'0')}`}
+
+/* ---------- ГеолОпис: сводная колонка по глубине ---------- */
+const GH=['от','до','м.','м.','%','м','%','от','до','мощ-сть, м','Порода','Угол контакта','Выветривание','Описание породы','Номер пробы','от','до','длина'];
+function geolRows(w){const key=v=>Math.round(num(v)*1000);const rows=new Map();const get=k=>{if(!rows.has(k))rows.set(k,{});return rows.get(k)};
+ for(const r of w.runs||[])if(num(r.f)!=null)get(key(r.f)).run=r;
+ const extra=['alt','tect','vein','min'];
+ for(const r of w.lith||[])if(num(r.f)!=null)get(key(r.f)).lith=r;
+ for(const r of w.samples||[])if(!isQC(r)&&num(r.f)!=null){const g=get(key(r.f));(g.smp=g.smp||[]).push(r)}
+ const out=[];
+ for(const k of [...rows.keys()].sort((a,b)=>a-b)){const g=rows.get(k);const n=Math.max(1,(g.smp||[]).length);
+  for(let j=0;j<n;j++){const row=Array(18).fill('');
+   if(j===0&&g.run){const r=g.run,L=num(r.t)-num(r.f),q=v=>num(v)==null||!L?'':Math.round(num(v)/L*100)/100;Object.assign(row,{0:num(r.f),1:num(r.t),2:Math.round(L*100)/100,3:num(r.rec)??'',4:q(r.rec),5:num(r.rqd)??'',6:q(r.rqd)})}
+   if(j===0&&g.lith){const r=g.lith,f=num(r.f),t=num(r.t);
+    const more=extra.flatMap(x=>(w[x]||[]).filter(a=>num(a.f)>=f-0.001&&num(a.f)<t-0.001).sort((a,b)=>num(a.f)-num(b.f)).map(a=>DESC[S[x].desc](a)));
+    Object.assign(row,{7:f,8:t,9:Math.round((t-f)*100)/100,10:r.r1,11:num(r.ang)??'',12:r.w,13:[DESC.lith(r),...more].join('. ').replace(/\.\s*\./g,'.')})}
+   const sm=(g.smp||[])[j];if(sm){const L=Math.round((num(sm.t)-num(sm.f))*100)/100;Object.assign(row,{14:sm.id,15:num(sm.f),16:num(sm.t),17:L})}
+   out.push(row)}}
+ return out}
+const LC=[7,8,9,10,11,12,13];
+function geolSpans(R){const sp=Array(R.length).fill(0);let st=-1;R.forEach((r,i)=>{if(r[7]!==''){st=i;sp[i]=1}else if(st>=0){sp[st]++;sp[i]=-1}});return sp}
+function geolHTML(w){const R=geolRows(w),SP=geolSpans(R);const ORD=[0,1,2,3,4,5,6,7,8,9,10,11,12,14,15,16,17,13];
+ return `<div class="bar"><h2>Геологическое описание</h2></div><p class="hint">Сводка как лист ГеолОпис: рейсы, литология с изменениями, тектоникой, прожилками и минерализацией, пробы — по глубине. Собирается сама из разделов.</p>
+ ${R.length?`<div class="scroll"><table class="geol"><thead><tr><th colspan="3">Рейс</th><th colspan="2">Выход</th><th colspan="2">RQD</th><th colspan="6">Литология</th><th colspan="4">Проба</th><th>Описание</th></tr>
+ <tr>${ORD.map(i=>`<th class="${[13,14,10,12].includes(i)?'':'r'}">${i===13?'породы':GH[i]}</th>`).join('')}</tr></thead><tbody>
+ ${R.map((r,ri)=>`<tr class="${SP[ri]>0?'ls':''}">${ORD.filter(i=>!(LC.includes(i)&&SP[ri]<0)).map(i=>[r[i],i]).map(([v,i])=>`<td ${LC.includes(i)&&SP[ri]>1?`rowspan="${SP[ri]}"`:''} class="${LC.includes(i)&&SP[ri]>0?'lc ':''}${i===13?'desc':[14,10,12].includes(i)?'':'r'}">${i===4||i===6?(v===''?'':Math.round(v*100)+'%'):esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">Нет данных — заполните рейсы, литологию или пробы.</div>'}`}
+
+/* ---------- акты ---------- */
+const dmy=v=>{if(!v)return '';const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(v);return m?`${m[3]}.${m[2]}.${m[1]}`:v};
+const BL='____________';
+const val=(v,u='')=>v===''||v==null?BL:(v+u);
+function runStats(w,a,b){let L=0,R=0;for(const r of w.runs||[]){const f=num(r.f),t=num(r.t),rec=num(r.rec);if(f==null||t==null||t<=f)continue;
+ const o=Math.max(0,Math.min(b,t)-Math.max(a,f));if(!o)continue;L+=o;R+=(rec||0)*o/(t-f)}return {L,R,p:L?Math.round(R/L*1000)/10:null}}
+function construct(w){const a=sorted(w,'runs');const out=[];for(const r of a){const l=out[out.length-1];if(l&&l.dia===r.dia&&Math.abs(l.t-num(r.f))<0.01)l.t=num(r.t);else out.push({dia:r.dia,f:num(r.f),t:num(r.t)})}return out}
+const parseIv=s=>String(s||'').split(/[;,\n]+/).map(x=>/(-?[\d.]+)\s*[-–]\s*([\d.]+)/.exec(x.replace(/,(?=\d)/g,'.'))).filter(Boolean).map(m=>[+m[1],+m[2]]);
+const ROLE={g:['Геолог (заказчик)','accepted'],l:['Участковый геолог (подрядчик)','logger'],m:['Участковый маркшейдер (подрядчик)','surveyor'],d:['Буровой мастер (подрядчик)','driller'],f:['Геофизик','geophys']};
+const team=(w,ks)=>ks.map(k=>[ROLE[k][0],(w.staff||{})[ROLE[k][1]]||'']);
+const ACTS={
+ zal:{t:'О заложении скважины',sheet:'АктЗал',date:w=>w.start,team:'glm',
+  inp:[['minOre','Мин. выход по рудному телу, %',()=>'95'],['minHost','Мин. выход по вмещающим, %',()=>'95'],['by','Вынесена на местность',()=>'маркшейдером']],
+  body:(w,a)=>[{p:`сего числа произвели заложение скважины ${w.hole||BL}.`},
+   {tbl:[['Дата заложения',val(dmy(w.start))],['Начальный диаметр',val(d1('diam',w.dStart),' мм')],['Конечный диаметр',val(d1('diam',w.dEnd),' мм')],['Азимут',val(fm(w.pAz),'°')],['Угол наклона',val(fm(w.pDip),'°')],['Проектная глубина',val(fm(w.pDepth),' м')]]},
+   {p:'Скважина заложена в соответствии с проектом.'},{p:`Целевое назначение скважины: ${val(d1('purpose',w.purpose)||w.purpose)}.`},
+   {p:`Скважина вынесена на местность ${val(a.by)}. Проектный геолого-технический наряд прилагается.`},
+   {p:`Установленный минимальный линейный выход керна: по рудному телу – ${val(a.minOre,'%')}, по вмещающим породам – ${val(a.minHost,'%')}.`}]},
+ prom:{t:'Промежуточный контрольный замер',sheet:'Акт промежуд',team:'gld',
+  inp:[['date','Дата замера',()=>'','date'],['log','Глубина по буровому журналу, м',()=>''],['ctl','Глубина по контрольному замеру, м',()=>''],['why','Причина расхождения',()=>''],['acc','Фактическая принятая глубина, м',()=>'']],
+  date:(w,a)=>a.date,body:(w,a)=>depthBody(w,a)},
+ kontr:{t:'Контрольный замер',sheet:'АктКонтр',team:'gld',date:w=>w.end,
+  inp:[['log','Глубина по буровому журналу, м',w=>fm(w.fDepthLog)],['ctl','Глубина по контрольному замеру, м',w=>fm(w.fDepthCtl)],['why','Причина расхождения',()=>''],['acc','Фактическая принятая глубина, м',w=>fm(w.fDepth)]],
+  body:(w,a)=>depthBody(w,a)},
+ inkl:{t:'Замер искривления',sheet:'АктИнкл',team:'ldf',date:w=>w.end,
+  inp:[['step','Шаг замеров, м',w=>{const d=sorted(w,'surv').map(r=>num(r.d)).filter(x=>x!=null);return d.length>1?fm(d[d.length-1]-d[d.length-2]):''}],['dev','Прибор',()=>'']],
+  body:(w,a)=>[{p:`Произвели замер искривления скважины № ${w.hole||BL} методом инклинометрии с шагом ${val(a.step,' м')}.`},{p:`Прибор: ${val(a.dev)}.`},
+   {p:`Заданный угол скважины ${val(fm(w.pDip),'°')}, заданный азимут ${val(fm(w.pAz),'°')}. Буровая установка ${val(w.rig)}.`},{p:'Результат искривления скважины',b:1,c:1},
+   {grid:{head:['Глубина, м','Азимут истинный, °','Угол, °'],rows:sorted(w,'surv').map(r=>[fm(r.d),trueAz(r,w)??'',fm(r.dip,1)])}}]},
+ zak:{t:'О закрытии скважины',sheet:'АктЗак',team:'glm',date:w=>w.end,
+  inp:[['why','Причина закрытия (консервации)',()=>'достижение проектной глубины'],['ore','Интервалы полезного ископаемого (от-до; …)',w=>sorted(w,'min').map(r=>`${fm(r.f)}-${fm(r.t)}`).join('; ')],['ctlStep','Контрольные замеры глубины через, м',()=>''],['inkDev','Инклинометрия: метод (прибор)',w=>(w.acts?.inkl?.dev)||''],['inkStep','Инклинометрия через, м',w=>ACTS.inkl.inp[0][2](w)],['logDev','Каротаж: прибор',()=>''],['logDepth','Каротаж до глубины, м',()=>''],['hydro','Гидрогеологические наблюдения',()=>''],['store','Керн помещён на хранение в',()=>''],['tech','Технические мероприятия при закрытии',()=>'']],
+  body:(w,a)=>{const all=runStats(w,0,1e9);const ore=parseIv(a.ore);const minO=w.acts?.zal?.minOre||'95';const k=construct(w);
+   return [{p:`1. Бурение скважины ${w.hole||BL}, заложенной ${val(dmy(w.start))} на месторождении ${val(w.deposit)}, прекращено ${val(dmy(w.end))} по точному замеру на глубине ${val(fm(w.fDepth),' м')}, проектная глубина ${val(fm(w.pDepth),' м')}, начальный диаметр ${val(d1('diam',w.dStart),' мм')}, конечный диаметр ${val(d1('diam',w.dEnd),' мм')}. Бурение производилось станком ${val(w.rig)}.`},
+    {p:`2. Причина закрытия (консервации) скважины: ${val(a.why)}.`},
+    {p:`3. Средний выход керна по скважине ${val(all.p,' %')}, в том числе по полезному ископаемому:`},
+    {grid:{head:['От, м','До, м','Длина, м','Выход керна, м','Выход керна, %','Установленный выход, %'],rows:ore.length?ore.map(([f,t])=>{const s=runStats(w,f,t);return [fm(f),fm(t),fm(t-f),fm(s.R),s.p??'',minO]}):[['','','','','',minO]]}},
+    {p:`4. Контрольные замеры глубины скважины производились систематически через ${val(a.ctlStep,' м')}, замеры углов искривления произведены методом (прибором) ${val(a.inkDev)} через ${val(a.inkStep,' м')}. Каротажные работы произведены прибором ${val(a.logDev)} до глубины ${val(a.logDepth,' м')}.`},
+    {p:`5. Результаты гидрогеологических наблюдений: ${val(a.hydro)}.`},
+    {p:'6. Техническая конструкция скважины'},
+    {grid:{head:['От, м','До, м','Длина, м','Диаметр бурения'],rows:k.map(x=>[fm(x.f),fm(x.t),fm(x.t-x.f),`${x.dia} (${d1('diam',x.dia)} мм)`])}},
+    {p:`7. Керн по буровой скважине в количестве ${(w.boxes||[]).length} ящиков замаркирован в соответствии с инструкцией и помещён на хранение в ${val(a.store)}.`},
+    {p:'8. По буровой скважине имеется первичная геологическая документация, которая проверена на месте начальником (старшим геологом, заместителем начальника) геологоразведочной службы.'},
+    {p:`9. При закрытии (консервации) данной скважины осуществлены следующие технические мероприятия: ${val(a.tech)}.`}]}},
+ fact:{t:'Фактическое местоположение',sheet:'АктФактМ',team:'glm',date:w=>w.end,
+  inp:[['dev','Прибор',()=>''],['cert','Сертификат поверки №',()=>''],['err','Погрешность прибора',()=>''],['sys','Система координат',()=>'WGS-84'],['why','Причина расхождения координат',()=>'']],
+  body:(w,a)=>{const d=(x,y)=>num(x)!=null&&num(y)!=null?fm(num(y)-num(x),3):'';
+   return [{p:`Составили настоящий акт о том, что произведён фактический замер координат скважины № ${w.hole||BL} прибором ${val(a.dev)}, имеющим сертификат поверки № ${val(a.cert)}. Погрешность прибора составляет ${val(a.err)}.`},
+    {grid:{head:[`Координаты (${a.sys||'—'})`,'Проектные','Фактические','Разница'],rows:[['X',fm(w.pN,3),fm(w.fN,3),d(w.pN,w.fN)],['Y',fm(w.pE,3),fm(w.fE,3),d(w.pE,w.fE)],['Z',fm(w.pZ,3),fm(w.fZ,3),d(w.pZ,w.fZ)]]}},
+    {p:`Разница в координатах проектных от фактических объясняется: ${val(a.why)}.`},{p:`Фактическая принятая глубина ${val(fm(w.fDepth),' м')}.`}]}}
+};
+function depthBody(w,a){const L=num(a.log),K=num(a.ctl);const diff=L!=null&&K!=null?fm(Math.abs(L-K),2):'';
+ return [{p:`Составили настоящий акт о том, что произведён контрольный замер глубины скважины № ${w.hole||BL}.`},{p:'При замере установлена глубина:'},
+  {tbl:[['по буровому журналу',val(a.log,' м')],['по контрольному замеру',val(a.ctl,' м')],['разница',val(diff,' м')]]},
+  {p:`Разница объясняется: ${diff==='0'?'расхождения нет':val(a.why)}.`},{p:`Фактическая принятая глубина ${val(a.acc,' м')}.`}]}
+function actVals(w,k){const s=(w.acts||{})[k]||{};const o={};for(const [f,,def] of ACTS[k].inp)o[f]=(s[f]!==undefined&&s[f]!=='')?s[f]:def(w);return o}
+function actBlocks(w,k){const A=ACTS[k],a=actVals(w,k);const T=team(w,[...A.team]);const dt=A.date?A.date(w,a):'';
+ return [{p:w.company||'ТОО «__________»',b:1},{p:val(w.deposit)},{p:dt?dmy(dt):BL,r:1},{gap:1},{p:'АКТ',b:1,c:1,s:32},{p:`${ACT_TITLE[k]} скважины № ${w.hole||BL}`,c:1,b:1},{gap:1},
+  {p:'Мы, нижеподписавшиеся, члены комиссии в составе:'},{sig:T,plain:1},...A.body(w,a),{gap:1},{p:'Подписи:'},{sig:T}]}
+const ACT_TITLE={zal:'о заложении буровой',prom:'промежуточного контрольного замера глубины',kontr:'контрольного замера глубины',inkl:'замера искривления',zak:'о закрытии (консервации) буровой',fact:'замера фактического местоположения'};
+function actHTML(w,k){return actBlocks(w,k).map(b=>{
+ if(b.gap)return '<div style="height:10px"></div>';
+ const hl=s=>esc(s).replaceAll(BL,'<span class="blank">'+BL+'</span>');
+ if(b.p!=null){const t=b.p==='АКТ'?'АКТ':b.p;return `<p style="${b.c?'text-align:center;':''}${b.r?'text-align:right;':''}${b.b?'font-weight:700;':''}${b.s?'font-size:22px;letter-spacing:.2em;':''}">${hl(t)}</p>`}
+ if(b.sig)return `<table class="sig">${b.sig.map(([r,n])=>`<tr><td>${esc(r)}</td><td>${b.plain?'':'<span class="line"></span>'}</td><td>${n?esc(n):'<span class="blank">'+BL+'</span>'}</td></tr>`).join('')}</table>`;
+ if(b.tbl)return `<table class="kv">${b.tbl.map(([a,v])=>`<tr><td>${esc(a)}</td><td>${hl(v)}</td></tr>`).join('')}</table>`;
+ if(b.grid)return `<table class="grd"><tr>${b.grid.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr>${b.grid.rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`;return ''}).join('')}
+let actK='zal';
+function actsHTML(w){const A=ACTS[actK],a=(w.acts||{})[actK]||{};
+ return `<div class="bar"><h2>Акты</h2><button class="btn" id="act1">Скачать акт .docx</button><button class="btn pri" id="actall">Все акты .docx</button></div>
+ <div class="seg">${Object.keys(ACTS).map(k=>`<button class="tab ${k===actK?'on':''}" data-a="${k}">${ACTS[k].t}</button>`).join('')}</div>
+ <p class="hint">Акт заполняется из паспорта, рейсов, инклинометрии и описи ящиков. Ниже — то, чего в данных нет; пустое поле останется прочерком для ручного заполнения.</p>
+ <div class="grid" style="margin-bottom:14px">${A.inp.map(([k,l,def,t])=>`<label class="f">${l}<input data-act="${k}" type="${t==='date'?'date':'text'}" value="${esc(a[k]??'')}" placeholder="${esc(def(w)||'')}"></label>`).join('')}</div>
+ <div class="paper" id="paper">${actHTML(w,actK)}</div><p class="note" id="exmsg"></p>`}
+function bindActs(w){const p=$('#pane');p.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{actK=b.dataset.a;render()});
+ p.querySelectorAll('[data-act]').forEach(el=>el.oninput=()=>{w.acts=w.acts||{};w.acts[actK]=w.acts[actK]||{};w.acts[actK][el.dataset.act]=el.value;$('#paper').innerHTML=actHTML(w,actK);touch(w)});
+ $('#act1').onclick=()=>save(`${w.hole||'скважина'} ${ACTS[actK].sheet}.docx`,makeDocx([actBlocks(w,actK)]));
+ $('#actall').onclick=()=>save(`${w.hole||'скважина'} акты.docx`,makeDocx(Object.keys(ACTS).map(k=>actBlocks(w,k))))}
+
+/* ---------- .docx без внешних библиотек ---------- */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=t[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}})();
+function zip(files){const enc=new TextEncoder();const parts=[],cent=[];let off=0;
+ for(const [name,str] of files){const nb=enc.encode(name),db=enc.encode(str),crc=CRC(db);
+  const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint32(14,crc,true);h.setUint32(18,db.length,true);h.setUint32(22,db.length,true);h.setUint16(26,nb.length,true);
+  parts.push(new Uint8Array(h.buffer),nb,db);
+  const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint32(16,crc,true);c.setUint32(20,db.length,true);c.setUint32(24,db.length,true);c.setUint16(28,nb.length,true);c.setUint32(42,off,true);
+  cent.push(new Uint8Array(c.buffer),nb);off+=30+nb.length+db.length}
+ const cs=cent.reduce((s,x)=>s+x.length,0);const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+ return new Blob([...parts,...cent,new Uint8Array(e.buffer)])}
+function makeDocx(docs){const x=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const run=(t,o={})=>`<w:r><w:rPr>${o.b?'<w:b/>':''}<w:sz w:val="${o.s||24}"/></w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
+ const par=(t,o={})=>`<w:p><w:pPr><w:spacing w:after="${o.after??60}"/>${o.c?'<w:jc w:val="center"/>':o.r?'<w:jc w:val="right"/>':'<w:jc w:val="both"/>'}</w:pPr>${run(t,o)}</w:p>`;
+ const cell=(t,w,o={})=>`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/></w:tcPr>${par(t,{after:0,...o})}</w:tc>`;
+ const tbl=(rows,widths,border,headRow)=>{const b=border?'single':'nil';
+  return `<w:tbl><w:tblPr><w:tblW w:w="${widths.reduce((a,c)=>a+c,0)}" w:type="dxa"/><w:tblBorders>${['top','left','bottom','right','insideH','insideV'].map(s=>`<w:${s} w:val="${b}" w:sz="4" w:space="0" w:color="000000"/>`).join('')}</w:tblBorders><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${rows.map((r,i)=>`<w:tr>${r.map((v,j)=>cell(v,widths[j],{b:headRow&&i===0,c:border})).join('')}</w:tr>`).join('')}</w:tbl>${par('',{after:60})}`};
+ const W=9638;
+ const body=docs.map((blocks,di)=>(di?'<w:p><w:r><w:br w:type="page"/></w:r></w:p>':'')+blocks.map(b=>{
+  if(b.gap)return par('');if(b.p!=null)return par(b.p,{b:b.b,c:b.c,r:b.r,s:b.s?32:24});
+  if(b.sig)return tbl(b.sig.map(([r,n])=>[r,b.plain?'':'______________',n||'______________']),[4300,2600,2738],false);
+  if(b.tbl)return tbl(b.tbl,[4300,5338],true);
+  if(b.grid){const n=b.grid.head.length;const w=Math.floor(W/n);return tbl([b.grid.head,...b.grid.rows],Array(n).fill(w),true,true)}return ''}).join('')).join('');
+ const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1418" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+ const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" w:eastAsia="Times New Roman"/><w:sz w:val="24"/><w:lang w:val="ru-RU"/></w:rPr></w:rPrDefault></w:docDefaults></w:styles>`;
+ return zip([['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'],
+  ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
+  ['word/_rels/document.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+  ['word/document.xml',doc],['word/styles.xml',styles]])}
+
+/* ---------- выгрузка ---------- */
+function infoRows(w){const s=w.staff||{},q=qc(w);return [['ИНФОРМАЦИЯ ПО СКВАЖИНЕ'],['Расположение','Месторождение',w.deposit],['','Участок',w.area],['','Шахта',w.mine],['','Горизонт',w.horizon],['','Профиль',w.profile],['','Назначение бурения',w.purpose],['','Номер скважины',w.hole],
+ ['Дата','Начало бурения',w.start],['','Конец бурения',w.end],['Проект','Восток (Y)',num(w.pE)],['','Север (X)',num(w.pN)],['','Абсолютная высотная отметка (Z)',num(w.pZ)],['','Азимут',num(w.pAz)],['','Угол наклона',num(w.pDip)],['','Глубина',num(w.pDepth)],
+ ['Факт','Восток (Y)',num(w.fE)],['','Север (X)',num(w.fN)],['','Абсолютная высотная отметка (Z)',num(w.fZ)],['','Азимут',num(w.fAz)],['','Угол наклона',num(w.fDip)],['','Принятая глубина',num(w.fDepth)],['','Глубина по конт. замеру',num(w.fDepthCtl)],['','Глубина по бур. журналу',num(w.fDepthLog)],
+ ['Параметры бурения','Начальный диаметр бурения',d1('diam',w.dStart)],['','Конечный диаметр бурения',d1('diam',w.dEnd)],['','Наименование бурового станка',w.rig],['','Тип бурения',w.dtype],
+ ['Пробы','Original sample',q.o],['','CRM',q.crm],['','Blanc',q.bl],['','Abrasion duplicate',q.ab],['','Crushing duplicate',q.cr],['','Общее',q.all],['','Кол-во керновых ящиков',(w.boxes||[]).length],
+ ['Документация керна','Скважину принял',s.accepted],['','Документатор',s.logger],['','Начало документации',w.logStart],['','Конец документации',w.logEnd],['','Документацию проверил',s.checked],['','Маркшейдер',s.surveyor],['','Буровой мастер',s.driller],['','Геофизик',s.geophys],['','Начальник ГРС',s.chief]].map(r=>r.map(v=>v??''))}
+const tableRows=(w,k)=>sorted(w,k).map((r,i)=>S[k].xr(r,i,w).map(v=>v==null||Number.isNaN(v)?'':v));
+let XL=null;const loadXL=()=>XL?Promise.resolve(XL):new Promise((ok,no)=>{const s=document.createElement('script');s.src='xlsx.full.min.js';s.onload=()=>ok(XL=window.XLSX);s.onerror=()=>no();document.head.append(s)});
+async function save(filename,data){const m=$('#exmsg');let dl=null;try{dl=await claude.use('downloads')}catch(e){}
+ if(!dl){try{const b=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);m.textContent='Файл сохранён в «Загрузки»: '+filename}catch(e){m.textContent='Не удалось сохранить файл.'}return}
+ try{await dl.save({filename,data});m.textContent='Файл сохранён: '+filename}catch(e){m.textContent=e&&e.code==='declined'?'Сохранение отменено.':e&&e.code==='host_unavailable'?'Это приложение не умеет сохранять файлы — откройте страницу в браузере.':'Не удалось сохранить файл.'}}
+function bindExport(w){
+ $('#xls').onclick=async()=>{$('#exmsg').textContent='Готовлю файл…';try{const X=await loadXL();const wb=X.utils.book_new();
+   X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(infoRows(w)),'Информация_по_скважине');
+   for(const k of ['surv','boxes','sg','runs','lith','alt','vein','tect','min','samples']){const sh=X.utils.aoa_to_sheet([['Номер скважины','',w.hole],[],S[k].xh,...tableRows(w,k)]);sh['!cols']=S[k].xh.map(h=>({wch:Math.max(8,Math.min(h.length+2,h==='описание строки'?70:24))}));X.utils.book_append_sheet(wb,sh,S[k].sheet)}
+   {const g=X.utils.aoa_to_sheet([['Геологическая документация скважины №','','','','',w.hole],[],['Рейсы бурения','','','Выход керна','','Показатель прочности породы (RQD)','','Глубина пересечения контакта','','','Порода','Угол контакта','Выветривание','Описание породы','Номер пробы','от','до','длина'],['интервал глубина, м','','длина рейса'],GH,...geolRows(w)]);
+    const SPX=geolSpans(geolRows(w));const mg=[];SPX.forEach((n,i)=>{if(n>1)for(const c of LC)mg.push({s:{r:i+5,c},e:{r:i+5+n-1,c}})});
+    g['!merges']=[...mg,{s:{r:2,c:0},e:{r:2,c:2}},{s:{r:3,c:0},e:{r:3,c:1}},{s:{r:2,c:3},e:{r:3,c:4}},{s:{r:2,c:5},e:{r:3,c:6}},{s:{r:2,c:7},e:{r:3,c:9}},...[10,11,12,13,14,15,16,17].map(c=>({s:{r:2,c},e:{r:4,c}}))];
+    g['!cols']=GH.map((h,i)=>({wch:i===13?90:i===14?16:8}));X.utils.book_append_sheet(wb,g,'ГеолОпис')}
+   const buf=X.write(wb,{type:'array',bookType:'xlsx'});await save(`${w.hole||'скважина'}.xlsx`,new Blob([buf]))}catch(e){$('#exmsg').textContent='Не удалось загрузить модуль Excel — нужен интернет.'}};
+ document.querySelectorAll('[data-cp]').forEach(b=>b.onclick=async()=>{const k=b.dataset.cp;const tsv=tableRows(w,k).map(r=>r.map(v=>String(v).replace(/\t|\n/g,' ').replace(/^(\d+)\.(\d+)$/,'$1,$2')).join('\t')).join('\n');
+  try{await navigator.clipboard.writeText(tsv);$('#exmsg').textContent=`Скопировано строк: ${tableRows(w,k).length} (${S[k].sheet}).`}catch(e){$('#exmsg').textContent='Браузер не дал доступ к буферу обмена.'}});
+ $('#json').onclick=()=>save(`${w.hole||'скважина'}.json`,JSON.stringify(w,null,1));
+ $('#jsonall').onclick=()=>save(`скважины_${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({wells:ST.wells},null,1))}
+
+/* ---------- свайп влево/вправо по вкладкам ---------- */
+let sw=null;
+document.addEventListener('touchstart',e=>{sw=null;if(!cur||edOpen||e.touches.length>1)return;const el=e.target;
+ if(el.closest('.side,.tabs,input,select,textarea,.ov,.toast'))return;const t=e.touches[0];const sc=el.closest('.scroll');
+ sw={x:t.clientX,y:t.clientY,t:Date.now(),canL:!!sc&&sc.scrollLeft+sc.clientWidth<sc.scrollWidth-2,canR:!!sc&&sc.scrollLeft>2}},{passive:true});
+document.addEventListener('touchend',e=>{if(!sw)return;const s0=sw;sw=null;const t=e.changedTouches[0];const dx=t.clientX-s0.x,dy=t.clientY-s0.y;
+ if(Date.now()-s0.t>800||Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*1.6)return;
+ if(dx<0&&s0.canL||dx>0&&s0.canR)return;
+ const j=ORDER.indexOf(tab)+(dx<0?1:-1);if(j<0||j>=ORDER.length)return;
+ tab=ORDER[j];render();const p=$('#pane');if(p)p.classList.add(dx<0?'in-r':'in-l');
+ const tb=$('.tabs');if(tb&&scrollY>tb.offsetTop)scrollTo({top:0})},{passive:true});
+
+for(const w of Object.values(ST.wells))prepIds(w);
+render();connect();
+}
+</script>
+<script>
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{
+ r.onupdatefound=()=>{const n=r.installing;n&&(n.onstatechange=()=>{if(n.state==='installed'&&navigator.serviceWorker.controller&&typeof toast==='function')toast('Есть новая версия — перезапустите приложение')})}}).catch(()=>{}));
+</script>
+</body>
+</html>
