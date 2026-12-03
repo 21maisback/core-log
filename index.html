@@ -48,7 +48,7 @@ button{cursor:pointer}
 .bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:12px 0 10px}
 #pane>.bar{position:sticky;top:calc(var(--h1,64px) + var(--h2,65px));background:var(--bg);z-index:9;border-bottom:1px solid var(--line)}
 #pane table:not(.inbox) thead th{position:sticky;top:calc(var(--h1,64px) + var(--h2,65px) + var(--h3,70px));background:var(--bg);z-index:5}
-#pane .scroll{max-height:calc(100vh - var(--h1,64px) - var(--h2,65px) - var(--h3,70px) - 16px);overflow:auto;border-bottom:1px solid var(--line)}
+#pane .scroll{max-height:calc(100vh - var(--h1,64px) - var(--h2,65px) - var(--h3,70px) - 40px);overflow:auto;border-bottom:1px solid var(--line)}
 #pane .scroll table thead th{top:0}
 #pane .geol thead tr:nth-child(2) th{top:31px}
 .bar h2{margin:0;font-size:30px;line-height:1.05;flex:1}
@@ -106,6 +106,9 @@ legend{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;font-siz
 @media(max-width:600px){#pane .scroll{max-height:none}.top h1{font-size:20px}table{font-size:14px}.bar h2{font-size:24px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mut);font-size:13px}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.6}}#pane.in-r{animation:inr .2s ease-out}#pane.in-l{animation:inl .2s ease-out}@keyframes inr{from{transform:translateX(40px);opacity:.3}}@keyframes inl{from{transform:translateX(-40px);opacity:.3}}}
 #pane{touch-action:pan-y pinch-zoom}#pane .scroll{touch-action:auto}
+@media(min-width:601px) and (max-width:900px) and (min-height:700px){.side{position:sticky;top:0;z-index:15;border-bottom:1px solid var(--line)}}
+#pane .geol tbody td:nth-child(-n+2),#pane .geol thead tr:nth-child(2) th:nth-child(-n+2){position:sticky;left:0;background:var(--bg);z-index:4;min-width:56px;width:56px}#pane .geol tbody td:nth-child(2),#pane .geol thead tr:nth-child(2) th:nth-child(2){left:56px;box-shadow:inset -1px 0 var(--line)}#pane .geol thead tr:nth-child(2) th:nth-child(-n+2){z-index:6}
+.bar .kpi{order:3;flex-basis:100%;margin:0;gap:8px}.bar .kpi div{padding:3px 10px;min-width:0}.bar .kpi b{display:inline;font-size:19px;margin-right:6px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -129,6 +132,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const num=v=>{if(v===''||v==null)return null;const x=parseFloat(String(v).replace(',','.'));return isNaN(x)?null:x};
 const fm=(v,d=2)=>{const x=num(v);if(x==null)return '';return String(Math.round(x*10**d)/10**d)};
 const pct=(a,b)=>{a=num(a);b=num(b);return a==null||!b?'':Math.round(a/b*100)+'%'};
+const mpct=(a,b)=>num(a)==null?'':fm(a)+' м'+(pct(a,b)?' · '+pct(a,b):'');
 const look=(set,code)=>{if(code===''||code==null)return null;return (C[set]||[]).find(r=>String(r[0]).trim()===String(code).trim())};
 const d1=(set,c)=>look(set,c)?.[1]||'';
 const d2=(set,c)=>{const r=look(set,c);return r?(r[2]||r[1]||''):''};
@@ -157,15 +161,16 @@ const DESC={
 const sgv=(r,W)=>{const a=num(r.dry),b=num(r.wet);if(a==null||b==null)return null;return W.sgMode==='arch'?(a-b?a/(a-b):null):(b?a/b:null)};
 const trueAz=(r,W)=>{const a=num(r.az);if(a==null)return null;return Math.round(((a+(num(W.decl)||0))%360+360)%360*10)/10};
 const isQC=r=>r.type&&r.type!=='Original sample'&&r.type!=='Не опробовано';
+const hasSmp=r=>!isQC(r)&&num(r.wt)>0;
 
 /* ---------- описание разделов ---------- */
 const F=(k,l,t,o={})=>({k,l,t,...o});
 const S={
  runs:{t:'Рейсы',sheet:'Рейсы',iv:1,carry:['date','dia','irs','dmfg'],
   fields:[F('date','Дата','date'),F('dia','Диаметр','code',{c:'diam'}),F('f','От, м','num'),F('t','До, м','num'),F('rec','Выход керна, м','num'),F('scr','ВЦК, м','num'),F('rqd','RQD, м','num'),F('c1','Трещин 0–30°','num'),F('c2','Трещин 30–60°','num'),F('c3','Трещин 60–90°','num'),F('irs','Прочность IRS','code',{c:'irs'}),F('dmfg','Микротрещ. DMFG','code',{c:'dmfg'}),F('note','Примечание','text',{wide:1})],
-  calc:r=>{const L=num(r.t)-num(r.f);return `Длина рейса ${fm(L)} м · выход ${pct(r.rec,L)||'—'} · ВЦК ${pct(r.scr,L)||'—'} · RQD ${pct(r.rqd,L)||'—'}`},
+  calc:r=>{const L=num(r.t)-num(r.f);return `Длина рейса ${fm(L)} м · выход ${mpct(r.rec,L)||'—'} · ВЦК ${mpct(r.scr,L)||'—'} · RQD ${mpct(r.rqd,L)||'—'}`},
   head:['№','Интервал','Длина','Диам.','Выход','ВЦК','RQD','IRS','Прим.'],
-  row:(r,i)=>{const L=num(r.t)-num(r.f);return [i+1,iv(r),fm(L),r.dia,pct(r.rec,L),pct(r.scr,L),pct(r.rqd,L),r.irs,r.note]},rc:[0,2,4,5,6],
+  row:(r,i)=>{const L=num(r.t)-num(r.f);return [i+1,iv(r),fm(L),r.dia,mpct(r.rec,L),mpct(r.scr,L),mpct(r.rqd,L),r.irs,r.note]},rc:[0,2,4,5,6],
   xh:['№п/п','Дата','Диаметр бурения','от','до','длина рейса','Выход керна, м','Выход керна, %','ВЦК, м','ВЦК, %','RQD, м','RQD, %','0-30','30-60','60-90','IRS','DMFG','Примечание'],
   xr:(r,i)=>{const L=num(r.t)-num(r.f);const q=v=>num(v)==null||!L?'':Math.round(num(v)/L*1000)/1000;return [i+1,r.date,r.dia,num(r.f),num(r.t),Math.round(L*100)/100,num(r.rec),q(r.rec),num(r.scr),q(r.scr),num(r.rqd),q(r.rqd),num(r.c1),num(r.c2),num(r.c3),r.irs,num(r.dmfg),r.note]}},
  surv:{t:'Инклинометрия',sheet:'Инклинометрия',
@@ -305,7 +310,7 @@ function drawLogH(s,w,Wd,H){const D=Math.max(depth(w),10),x0=52,x1=Wd-10,px=(x1-
   g+=`<g class="hit" data-k="lith" data-id="${esc(r._id)}"><rect x="${x(f)}" y="${T.l[0]}" width="${Math.max(ww,1)}" height="${T.l[1]}" fill="${col}" stroke="#fff" stroke-opacity=".7"/>`+(ww>30?`<text x="${x(f)+ww/2}" y="${T.l[0]+T.l[1]/2+4}" text-anchor="middle" font-size="11" font-weight="600" fill="${['BK','BN','PP','BF'].includes(r.c1)||r.sh==='DK'?'#fff':'#16191c'}">${esc(r.r1)}</text>`:'')+`</g>`}
  for(const r of w.runs||[]){const f=num(r.f),t=num(r.t),L=t-f;if(f==null||t==null||L<=0)continue;const k=Math.min(1,(num(r.rec)||0)/L);
   g+=`<rect class="hit" data-k="runs" data-id="${esc(r._id)}" x="${x(f)}" y="${T.r[0]+T.r[1]*(1-k)}" width="${Math.max(L*px-0.5,0.5)}" height="${T.r[1]*k}" fill="${k<0.85?'#d9a441':'#5f676f'}"/>`}
- for(const r of w.samples||[]){if(isQC(r))continue;const f=num(r.f),t=num(r.t);if(f==null||t==null)continue;
+ for(const r of w.samples||[]){if(!hasSmp(r))continue;const f=num(r.f),t=num(r.t);if(f==null||t==null)continue;
   g+=`<rect class="hit" data-k="samples" data-id="${esc(r._id)}" x="${x(f)+0.5}" y="${T.s[0]}" width="${Math.max((t-f)*px-1,0.6)}" height="${T.s[1]}" fill="#e0591b" fill-opacity=".75"/>`}
  s.innerHTML=g}
 function drawLog(){const s=$('#log');if(!s||!cur)return;const w=W();const Wd=s.clientWidth,H=s.clientHeight;if(!Wd||!H)return;if(Wd>H*1.6)return drawLogH(s,w,Wd,H);
@@ -317,14 +322,14 @@ function drawLog(){const s=$('#log');if(!s||!cur)return;const w=W();const Wd=s.c
   g+=`<g class="hit" data-k="lith" data-id="${esc(r._id)}"><rect x="${x0}" y="${y(f)}" width="${lw}" height="${Math.max(h,1)}" fill="${col}" stroke="#fff" stroke-opacity=".7" stroke-width="1"/>`+(h>15?`<text x="${x0+lw/2}" y="${y(f)+h/2+4}" text-anchor="middle" font-size="12" font-weight="600" font-family="Barlow Condensed,Arial Narrow,sans-serif" fill="${['BK','BN','PP','BF'].includes(r.c1)||r.sh==='DK'?'#fff':'#16191c'}">${esc(r.r1)}</text>`:'')+`</g>`}
  for(const r of w.runs||[]){const f=num(r.f),t=num(r.t),L=t-f;if(f==null||t==null||L<=0)continue;const k=Math.min(1,(num(r.rec)||0)/L);
   g+=`<rect x="${x1}" y="${y(f)}" width="${rw}" height="${Math.max(L*ph-0.5,0.5)}" fill="currentColor" fill-opacity=".08"/><rect class="hit" data-k="runs" data-id="${esc(r._id)}" x="${x1}" y="${y(f)}" width="${rw*k}" height="${Math.max(L*ph-0.5,0.5)}" fill="${k<0.85?'#d9a441':'#5f676f'}"/>`}
- for(const r of w.samples||[]){if(isQC(r))continue;const f=num(r.f),t=num(r.t);if(f==null||t==null)continue;
+ for(const r of w.samples||[]){if(!hasSmp(r))continue;const f=num(r.f),t=num(r.t);if(f==null||t==null)continue;
   g+=`<rect class="hit" data-k="samples" data-id="${esc(r._id)}" x="${x2}" y="${y(f)+0.5}" width="${sw}" height="${Math.max((t-f)*ph-1,0.6)}" fill="#e0591b" fill-opacity=".75"/>`}
  if(!narrow)g+=`<text x="${x0}" y="10" font-size="11" fill="currentColor" fill-opacity=".6">порода</text><text x="${x1}" y="10" font-size="11" fill="currentColor" fill-opacity=".6">выход</text><text x="${x2}" y="10" font-size="11" fill="currentColor" fill-opacity=".6">пробы</text>`;
  s.innerHTML=g}
 
 /* ---------- закреплённые шапки ---------- */
 function pin(){const r=document.documentElement.style,top=$('.top'),tb=$('.tabs'),bar=$('#pane>.bar');
- r.setProperty('--h1',(getComputedStyle(top).position==='sticky'?top.offsetHeight:0)+'px');
+ const sd=$('.side'),nar=sd&&matchMedia('(min-width:601px) and (max-width:900px) and (min-height:700px)').matches;r.setProperty('--h1',(nar?sd.offsetHeight:getComputedStyle(top).position==='sticky'?top.offsetHeight:0)+'px');
  if(tb)r.setProperty('--h2',tb.offsetHeight+'px');if(bar)r.setProperty('--h3',bar.offsetHeight+'px')}
 addEventListener('resize',pin);
 
@@ -333,7 +338,7 @@ function render(){const app=$('#app');$('#home').hidden=!cur;
  if(!cur||!W()){cur=null;$('#ttl').textContent='Документация керна';$('#subttl').textContent='Скважины';app.innerHTML=homeHTML();bindHome();return}
  const w=W();$('#ttl').textContent=w.hole||'Без номера';$('#subttl').textContent=[w.deposit,w.area!==w.deposit?w.area:'',fm(depth(w))+' м'].filter(Boolean).join(' · ');
  const iss=issues(w);
- app.innerHTML=`<div class="wrap"><aside class="side"><h3>Колонка скважины</h3><div class="legend"><span>Нажмите на интервал, чтобы открыть</span></div><div class="fig"><svg id="log" role="img" aria-label="Геологическая колонка"></svg></div></aside>
+ app.innerHTML=`<div class="wrap"><aside class="side"><h3>Колонка скважины</h3><div class="legend"><span>Нажмите на интервал, чтобы открыть</span><span>проба — есть вес</span></div><div class="fig"><svg id="log" role="img" aria-label="Геологическая колонка"></svg></div></aside>
  <main class="main"><nav class="tabs" role="tablist">${ORDER.map(k=>{const n=S[k]?(w[k]||[]).length:'';const e=k==='check'&&iss.some(i=>i.lvl==='e');
   return `<button class="tab ${k===tab?'on':''}" data-t="${k}" role="tab">${S[k]?S[k].t:TABN[k]}${n!==''?`<span class="n">${n}</span>`:''}${k==='check'?`<span class="n">${iss.length}</span>`:''}${e?'<span class="e"></span>':''}</button>`}).join('')}</nav>
  <section id="pane">${pane(w,iss)}</section></main></div>`;
@@ -366,8 +371,8 @@ function pane(w,iss){
  const s=S[tab],a=sorted(w,tab);const rc=s.rc||[];
  const qcb=tab==='samples'?`<button class="btn" data-qc="CRM">+ CRM</button><button class="btn" data-qc="Blanc">+ Бланк</button><button class="btn" data-qc="Abrasion duplicate">+ Дубл. истир.</button><button class="btn" data-qc="Crushing duplicate">+ Дубл. дробл.</button>`:'';
  let info='';if(tab==='samples'){const q=qc(w);info=`<div class="kpi"><div><b>${q.o}</b><span>рядовых</span></div><div><b>${q.crm}</b><span>CRM · ${q.p(q.crm)}</span></div><div><b>${q.bl}</b><span>бланков · ${q.p(q.bl)}</span></div><div><b>${q.ab+q.cr+q.tw}</b><span>дубликатов · ${q.p(q.ab+q.cr+q.tw)}</span></div><div><b>${q.all}</b><span>всего</span></div></div>`}
- if(tab==='runs'&&a.length){const L=a.reduce((x,r)=>x+(num(r.t)-num(r.f)||0),0),R=a.reduce((x,r)=>x+(num(r.rec)||0),0);info=`<div class="kpi"><div><b>${fm(L)} м</b><span>пробурено</span></div><div><b>${pct(R,L)}</b><span>средний выход керна</span></div></div>`}
- return `<div class="bar"><h2>${s.t}</h2>${qcb}<button class="btn pri" id="add">+ Добавить</button></div>${info}
+ if(tab==='runs'&&a.length){const L=a.reduce((x,r)=>x+(num(r.t)-num(r.f)||0),0),R=a.reduce((x,r)=>x+(num(r.rec)||0),0);info=`<div class="kpi"><div><b>${fm(L)} м</b><span>пробурено</span></div><div><b>${fm(R,1)} м · ${pct(R,L)}</b><span>выход керна</span></div></div>`}
+ return `<div class="bar"><h2>${s.t}</h2>${qcb}<button class="btn pri" id="add">+ Добавить</button>${info}</div>
  ${a.length?`<div class="${tab==='samples'||tab==='runs'?'scroll':''}"><table class="stack"><thead><tr>${s.head.map((h,i)=>`<th class="${rc.includes(i)?'r':''}">${h}</th>`).join('')}</tr></thead><tbody>
  ${a.map((r,i)=>`<tr data-id="${esc(r._id)}" class="${tab==='samples'&&isQC(r)?'qc':''}">${s.row(r,i,w).map((v,j)=>{const h=s.head[j];
    const code=['Порода','Диам.','IRS'].includes(h);return `<td class="${rc.includes(j)?'r':''}${h==='Описание'?' desc':''}">${v!==''&&v!=null&&code?`<span class="code">${esc(v)}</span>`:esc(v)}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>`
@@ -590,7 +595,7 @@ function infoRows(w){const s=w.staff||{},q=qc(w);return [['ИНФОРМАЦИЯ 
 const tableRows=(w,k)=>sorted(w,k).map((r,i)=>S[k].xr(r,i,w).map(v=>v==null||Number.isNaN(v)?'':v));
 let XL=null;const loadXL=()=>XL?Promise.resolve(XL):new Promise((ok,no)=>{const s=document.createElement('script');s.src='xlsx.full.min.js';s.onload=()=>ok(XL=window.XLSX);s.onerror=()=>no();document.head.append(s)});
 async function save(filename,data){const m=$('#exmsg');let dl=null;try{dl=await claude.use('downloads')}catch(e){}
- if(!dl){try{const b=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);m.textContent='Файл сохранён в «Загрузки»: '+filename}catch(e){m.textContent='Не удалось сохранить файл.'}return}
+ const CP=window.Capacitor;if(!dl&&CP&&CP.isNativePlatform&&CP.isNativePlatform()){try{const b=data instanceof Blob?data:new Blob([data]);const b64=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(b)});await CP.Plugins.Filesystem.writeFile({path:'Керн/'+filename,data:b64,directory:'DOCUMENTS',recursive:true});m.textContent='Файл сохранён: Документы/Керн/'+filename}catch(e){m.textContent='Не удалось сохранить файл: '+((e&&e.message)||e)}return}if(!dl){try{const b=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);m.textContent='Файл сохранён в «Загрузки»: '+filename}catch(e){m.textContent='Не удалось сохранить файл.'}return}
  try{await dl.save({filename,data});m.textContent='Файл сохранён: '+filename}catch(e){m.textContent=e&&e.code==='declined'?'Сохранение отменено.':e&&e.code==='host_unavailable'?'Это приложение не умеет сохранять файлы — откройте страницу в браузере.':'Не удалось сохранить файл.'}}
 function bindExport(w){
  $('#xls').onclick=async()=>{$('#exmsg').textContent='Готовлю файл…';try{const X=await loadXL();const wb=X.utils.book_new();
@@ -623,7 +628,7 @@ render();connect();
 }
 </script>
 <script>
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{
+if('serviceWorker' in navigator&&!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{
  r.onupdatefound=()=>{const n=r.installing;n&&(n.onstatechange=()=>{if(n.state==='installed'&&navigator.serviceWorker.controller&&typeof toast==='function')toast('Есть новая версия — перезапустите приложение')})}}).catch(()=>{}));
 </script>
 </body>
