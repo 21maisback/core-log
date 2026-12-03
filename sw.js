@@ -1,5 +1,5 @@
 // Документация керна — офлайн-кэш. Версия меняется при каждой сборке.
-const V='kern-1e5d4be4bf';
+const V='kern-7777100fa4';
 const FILES=['./', 'index.html', 'xlsx.full.min.js', 'fonts.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'fonts/133bced69bb5.woff2', 'fonts/3cfec04e56ab.woff2', 'fonts/b3908b518ee9.woff2', 'fonts/4f52d6254755.woff2', 'fonts/82b5af4b0690.woff2', 'fonts/8739727e3c0b.woff2', 'fonts/47704459e462.woff2', 'fonts/79f19b4dfb82.woff2', 'fonts/93cdc0746f75.woff2', 'fonts/b576192ef398.woff2', 'fonts/aaa351bc6479.woff2', 'fonts/f60870fcb2a3.woff2'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(FILES))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

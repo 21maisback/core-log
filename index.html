@@ -108,6 +108,14 @@ legend{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;font-siz
 #pane{touch-action:pan-y pinch-zoom}#pane .scroll{touch-action:auto}
 @media(min-width:601px) and (max-width:900px) and (min-height:700px){.side{position:sticky;top:0;z-index:15;border-bottom:1px solid var(--line)}}
 #pane .geol tbody td:nth-child(-n+2),#pane .geol thead tr:nth-child(2) th:nth-child(-n+2){position:sticky;left:0;background:var(--bg);z-index:4;min-width:56px;width:56px}#pane .geol tbody td:nth-child(2),#pane .geol thead tr:nth-child(2) th:nth-child(2){left:56px;box-shadow:inset -1px 0 var(--line)}#pane .geol thead tr:nth-child(2) th:nth-child(-n+2){z-index:6}
+.wrap.nos{grid-template-columns:minmax(0,1fr)}
+#pane table:not(.inbox) th,#pane table:not(.inbox) td{border-right:1px solid var(--line)}#pane table:not(.inbox) th:last-child,#pane table:not(.inbox) td:last-child{border-right:0}
+#pane table:not(.inbox) td{border-bottom:2px solid var(--line2)}#pane table:not(.inbox) th{border-bottom:2px solid var(--line2)}
+:root{--line2:light-dark(#c3c9cf,#3d454c)}
+.sw{display:flex;gap:6px;align-items:stretch}.sw select{flex:1;min-width:0}.sw .ed{flex:none;width:46px;min-height:46px;border:1px solid var(--line);border-radius:8px;background:var(--soft);font-size:18px;color:var(--mut)}
+.lst{display:grid;gap:6px}.lst .li{display:flex;gap:6px;align-items:center}.lst .li input{min-height:42px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px;color:var(--ink);min-width:0}.lst .li input.c{flex:0 0 7em}.lst .li input.n{flex:1}.lst .li input.n2{flex:1}.lst .li button{flex:none;width:42px;min-height:42px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--err);font-size:18px}
+.ov.top2{z-index:55}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--mut);min-height:44px}.chk input{width:20px;height:20px}
 .bar .kpi{order:3;flex-basis:100%;margin:0;gap:8px}.bar .kpi div{padding:3px 10px;min-width:0}.bar .kpi b{display:inline;font-size:19px;margin-right:6px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -130,7 +138,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const num=v=>{if(v===''||v==null)return null;const x=parseFloat(String(v).replace(',','.'));return isNaN(x)?null:x};
-const fm=(v,d=2)=>{const x=num(v);if(x==null)return '';return String(Math.round(x*10**d)/10**d)};
+const fm=(v,d=2)=>{const x=num(v);if(x==null)return '';const s=String(Math.round(x*10**d)/10**d);return /[.e]/.test(s)?s:s+'.0'};
 const pct=(a,b)=>{a=num(a);b=num(b);return a==null||!b?'':Math.round(a/b*100)+'%'};
 const mpct=(a,b)=>num(a)==null?'':fm(a)+' м'+(pct(a,b)?' · '+pct(a,b):'');
 const look=(set,code)=>{if(code===''||code==null)return null;return (C[set]||[]).find(r=>String(r[0]).trim()===String(code).trim())};
@@ -162,6 +170,9 @@ const sgv=(r,W)=>{const a=num(r.dry),b=num(r.wet);if(a==null||b==null)return nul
 const trueAz=(r,W)=>{const a=num(r.az);if(a==null)return null;return Math.round(((a+(num(W.decl)||0))%360+360)%360*10)/10};
 const isQC=r=>r.type&&r.type!=='Original sample'&&r.type!=='Не опробовано';
 const hasSmp=r=>!isQC(r)&&num(r.wt)>0;
+const LEN=r=>fm(num(r.t)-num(r.f));
+const GC={lith:r=>[r.r1,r.r2,r.c1,r.c2,r.sh,r.st,r.tx,r.fr,r.w],alt:r=>[r.a1,r.i1,r.y1,r.a2,r.i2,r.y2,r.a3,r.i3,r.y3],vein:r=>[r.form,r.comp],tect:r=>[r.type,r.fill],min:r=>[r.m1,r.y1,r.i1,r.m2,r.y2,r.i2,r.m3,r.y3,r.i3]};
+const gcode=(k,r)=>GC[k](r).filter(v=>v!==''&&v!=null);
 
 /* ---------- описание разделов ---------- */
 const F=(k,l,t,o={})=>({k,l,t,...o});
@@ -176,47 +187,47 @@ const S={
  surv:{t:'Инклинометрия',sheet:'Инклинометрия',
   fields:[F('d','Глубина замера, м','num'),F('dip','Угол бурения, °','num'),F('az','Азимут магнитный, °','num'),F('note','Примечание','text',{wide:1})],
   calc:(r,W)=>`Азимут истинный ${trueAz(r,W)??'—'}° (склонение ${fm(W.decl)}°)`,
-  head:['Глубина','Угол','Аз. магн.','Аз. истин.','Прим.'],row:(r,i,W)=>[fm(r.d),fm(r.dip,1),fm(r.az,1),trueAz(r,W)??'',r.note],rc:[0,1,2,3],
+  head:['Глубина','Угол','Аз. магн.','Аз. истин.','Прим.'],row:(r,i,W)=>[fm(r.d),fm(r.dip,1),fm(r.az,1),fm(trueAz(r,W),1),r.note],rc:[0,1,2,3],
   xh:['Глубина замера','Угол бурения','Азимут магнитный','Азимут истинный','Примечание'],xr:(r,i,W)=>[num(r.d),num(r.dip),num(r.az),trueAz(r,W),r.note],sortK:'d'},
  boxes:{t:'Опись ящиков',sheet:'Опись_ящиков',iv:1,
   fields:[F('n','№ ящика','num'),F('f','От, м','num'),F('t','До, м','num'),F('note','Примечание','text',{wide:1})],
-  head:['№','От','До','Длина','Прим.'],row:r=>[r.n,fm(r.f),fm(r.t),fm(num(r.t)-num(r.f)),r.note],rc:[0,1,2,3],
+  head:['№','От','До','Длина','Прим.'],row:r=>[r.n,fm(r.f),fm(r.t),LEN(r),r.note],rc:[0,1,2,3],
   xh:['Номер ящика','от','до','м','Примечание'],xr:r=>[num(r.n),num(r.f),num(r.t),Math.round((num(r.t)-num(r.f))*100)/100,r.note]},
  lith:{t:'Литология',sheet:'Литология',iv:1,desc:'lith',
   fields:[F('f','От, м','num'),F('t','До, м','num'),F('r1','Порода 1','code',{c:'rock'}),F('r2','Порода 2','code',{c:'rock'}),F('c1','Цвет 1','code',{c:'color'}),F('c2','Цвет 2 (оттенок)','code',{c:'color'}),F('sh','Тон','code',{c:'shade'}),F('st','Структура','code',{c:'struct'}),F('tx','Текстура','code',{c:'texture'}),F('fr','Трещиноватость','code',{c:'fract'}),F('ang','Угол контакта, °','num'),F('w','Выветривание','code',{c:'weath'}),F('add','Дополнение','area',{wide:1})],
-  head:['Интервал','Длина','Порода','Описание'],row:r=>[iv(r),fm(num(r.t)-num(r.f)),r.r1,DESC.lith(r)],rc:[1],
+  head:['Интервал','Длина','Геокод','Описание'],row:r=>[iv(r),LEN(r),gcode('lith',r),DESC.lith(r)],rc:[1],
   xh:['от','до','длина','порода_1','порода_2','цвет_1','цвет_2','оттенок_1','структура','текстура','трещины','угол конт.','выветривание','дополнение','описание строки','код'],
   xr:(r,i)=>[num(r.f),num(r.t),Math.round((num(r.t)-num(r.f))*100)/100,r.r1,r.r2,r.c1,r.c2,r.sh,r.st,r.tx,num(r.fr),num(r.ang),r.w,r.add,DESC.lith(r),i+1]},
  alt:{t:'Изменение',sheet:'Изменение',iv:1,desc:'alt',
   fields:[F('f','От, м','num'),F('t','До, м','num'),...[1,2,3].flatMap(i=>[F('a'+i,'Изменение '+i,'code',{c:'alt'}),F('i'+i,'Степень '+i,'code',{c:'altInt'}),F('y'+i,'Тип '+i,'code',{c:'altType'})]),F('add','Дополнение','area',{wide:1})],
-  head:['Интервал','Изменения','Описание'],row:r=>[iv(r),[r.a1,r.a2,r.a3].filter(Boolean).join(' '),DESC.alt(r)],
+  head:['Интервал','Длина','Геокод','Описание'],row:r=>[iv(r),LEN(r),gcode('alt',r),DESC.alt(r)],rc:[1],
   xh:['от','до','длина','изм_1','степ_1','тип_1','изм_2','степ_2','тип_2','изм_3','степ_3','тип_3','дополнение','описание строки','код'],
   xr:(r,i)=>[num(r.f),num(r.t),Math.round((num(r.t)-num(r.f))*100)/100,r.a1,r.i1,r.y1,r.a2,r.i2,r.y2,r.a3,r.i3,r.y3,r.add,DESC.alt(r),i+1]},
  vein:{t:'Под интервал',sheet:'Под_интервал',iv:1,desc:'vein',
   fields:[F('f','От, м','num'),F('t','До, м','num'),F('form','Образование','code',{c:'veinForm'}),F('comp','Состав','code',{c:'veinComp'}),F('qty','Кол-во (напр. 1-4 на 1 пг.м)','text'),F('a1','Угол к о.к. от, °','num'),F('a2','Угол к о.к. до, °','num'),F('add','Дополнение','area',{wide:1})],
-  head:['Интервал','Состав','Описание'],row:r=>[iv(r),[r.form,r.comp].filter(Boolean).join(' '),DESC.vein(r)],
+  head:['Интервал','Длина','Геокод','Описание'],row:r=>[iv(r),LEN(r),gcode('vein',r),DESC.vein(r)],rc:[1],
   xh:['от','до','длина','образование','состав','кол-во','от ','до ','дополнение','описание строки','код'],
   xr:(r,i)=>[num(r.f),num(r.t),Math.round((num(r.t)-num(r.f))*100)/100,r.form,r.comp,r.qty,num(r.a1),num(r.a2),r.add,DESC.vein(r),i+1]},
  tect:{t:'Тектоника',sheet:'Тектоника',iv:1,desc:'tect',
   fields:[F('f','От, м','num'),F('t','До, м','num'),F('type','Тип','code',{c:'tect'}),F('fill','Заполнение','code',{c:'tectFill'}),F('qty','Кол-во','text'),F('ang','Угол к о.к., °','num'),F('add','Дополнение','area',{wide:1})],
-  head:['Интервал','Тип','Описание'],row:r=>[iv(r),r.type,DESC.tect(r)],
+  head:['Интервал','Длина','Геокод','Описание'],row:r=>[iv(r),LEN(r),gcode('tect',r),DESC.tect(r)],rc:[1],
   xh:['от','до','длина','тип','напол-е','кол-во','угол','дополнение','описание строки','код'],
   xr:(r,i)=>[num(r.f),num(r.t),Math.round((num(r.t)-num(r.f))*100)/100,r.type,r.fill,r.qty,num(r.ang),r.add,DESC.tect(r),i+1]},
  min:{t:'Минер-ция',sheet:'Минер-ция',iv:1,desc:'min',
   fields:[F('f','От, м','num'),F('t','До, м','num'),...[1,2,3].flatMap(i=>[F('m'+i,'Минерал '+i,'code',{c:'min'}),F('y'+i,'Форма '+i,'code',{c:'minForm'}),F('i'+i,'Интенсивность '+i,'code',{c:'minInt'})]),F('add','Дополнение','area',{wide:1})],
-  head:['Интервал','Минералы','Описание'],row:r=>[iv(r),[r.m1,r.m2,r.m3].filter(Boolean).join(' '),DESC.min(r)],
+  head:['Интервал','Длина','Геокод','Описание'],row:r=>[iv(r),LEN(r),gcode('min',r),DESC.min(r)],rc:[1],
   xh:['от','до','длина','минер_1','тип_1','степ_1','минер_2','тип_2','степ_2','минер_3','тип_3','степ_3','дополнение','описание строки','код'],
   xr:(r,i)=>[num(r.f),num(r.t),Math.round((num(r.t)-num(r.f))*100)/100,r.m1,r.y1,r.i1,r.m2,r.y2,r.i2,r.m3,r.y3,r.i3,r.add,DESC.min(r),i+1]},
  samples:{t:'Опробование',sheet:'Опробование',noSort:1,carry:['mat','order','lab'],
   fields:[F('id','Номер пробы','text'),F('type','Тип пробы','sel',{o:'sampleType'}),F('f','От, м','num'),F('t','До, м','num'),F('core','Длина керна, м','num'),F('wt','Вес, кг','num'),F('mat','Материал','sel',{o:'material'}),F('ctrl','Контрольный образец / CRM','ctrl'),F('order','Наряд-заказ','text'),F('lab','Лаборатория','sel',{o:'lab'}),F('note','Примечание','text',{wide:1})],
   calc:r=>isQC(r)?'Контрольная проба: интервал не заполняется':`Длина пробы ${fm(num(r.t)-num(r.f))||'—'} м`,
-  head:['№','Номер пробы','Интервал','Длина','Вес','Тип','Контроль'],row:(r,i)=>[i+1,r.id,isQC(r)?'':iv(r),isQC(r)?'':fm(num(r.t)-num(r.f)),fm(r.wt),r.type==='Original sample'?'':r.type,r.ctrl],rc:[0,3,4],
+  head:['№','Номер пробы','Интервал','Длина','Вес','Тип','Контроль','Наряд-заказ','Лаборатория'],row:(r,i)=>[i+1,r.id,isQC(r)?'':iv(r),isQC(r)?'':LEN(r),fm(r.wt),!r.type||r.type==='Original sample'?'Керновая':r.type,r.ctrl,r.order,r.lab],rc:[0,3,4],
   xh:['№ п/п','Номер пробы','от','до','длина','Длина керна','Вес','Тип пробы','Материал пробы','Номер контрольного образца','Номер наряд-заказа','Лаборатория','Примечание'],
   xr:(r,i)=>{const L=isQC(r)?'':Math.round((num(r.t)-num(r.f))*100)/100;return [i+1,r.id,num(r.f),num(r.t),L,num(r.core),num(r.wt),r.type,r.mat,r.ctrl,r.order,r.lab,r.note]}},
  sg:{t:'Удельный вес',sheet:'Удельный_вес',iv:1,
   fields:[F('f','От, м','num'),F('t','До, м','num'),F('rock','Порода','code',{c:'rock'}),F('dry','Вес сухого образца, г','num'),F('wet','Вес образца в воде, г','num')],
   calc:(r,W)=>`Удельный вес ${fm(sgv(r,W),3)||'—'} г/см³ (${W.sgMode==='arch'?'сух ÷ (сух − в воде)':'как в шаблоне: сух ÷ в воде'})`,
-  head:['Интервал','Порода','Сух., г','В воде, г','Уд. вес'],row:(r,i,W)=>[iv(r),r.rock,fm(r.dry),fm(r.wet),fm(sgv(r,W),3)],rc:[2,3,4],
+  head:['Интервал','Длина','Порода','Сух., г','В воде, г','Уд. вес'],row:(r,i,W)=>[iv(r),LEN(r),r.rock,fm(r.dry),fm(r.wet),fm(sgv(r,W),3)],rc:[1,3,4,5],
   xh:['от','до','длина','порода','Вес сухого образца (г)','Вес образца в воде, (г)','Удельный вес'],xr:(r,i,W)=>[num(r.f),num(r.t),Math.round((num(r.t)-num(r.f))*100)/100,r.rock,num(r.dry),num(r.wet),sgv(r,W)]}
 };
 const SUB=['alt','vein','tect','min'];
@@ -226,13 +237,15 @@ const TABN={info:'Информация по скважине',geol:'ГеолОп
 /* ---------- хранилище: планшет + общий сервер ---------- */
 const LS='kern.v1';let ST={wells:{},deleted:{}};
 try{const x=JSON.parse(localStorage.getItem(LS)||'null');if(x&&x.wells)ST=x;ST.deleted=ST.deleted||{}}catch(e){}
+ST.lists=ST.lists||{};for(const k in ST.lists)C[k]=ST.lists[k];let listsDirty=false;
 let db=null,dirty=new Set(),timer=null,writing=false,online=false;
 const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(ST))}catch(e){toast('Память планшета заполнена — сделайте выгрузку JSON')}};
 function setSync(cls,txt){const s=$('#sync');s.innerHTML=`<span class="dot ${cls}"></span><span>${esc(txt)}</span>`}
 function touch(W){W.updatedAt=Date.now();dirty.add(W.id);saveLocal();schedule()}
 function schedule(){if(!db){setSync('','Сохранено на этом устройстве');return}setSync('busy','Сохранение…');clearTimeout(timer);timer=setTimeout(flush,1200)}
 async function flush(){if(!db||writing)return;writing=true;let cur_id=null;
- try{for(const id of [...dirty]){cur_id=id;dirty.delete(id);const ref=db.collection('wells').doc(id);
+ try{if(listsDirty){listsDirty=false;try{await db.collection('settings').doc('lists').set({lists:JSON.parse(JSON.stringify(ST.lists)),at:ST.listsAt||Date.now()})}catch(e){listsDirty=true;throw e}}
+  for(const id of [...dirty]){cur_id=id;dirty.delete(id);const ref=db.collection('wells').doc(id);
    if(ST.wells[id])await ref.set(JSON.parse(JSON.stringify(ST.wells[id])));else await ref.delete()}
    cur_id=null;setSync(dirty.size?'busy':'ok',dirty.size?'Сохранение…':'Сохранено на сервере')}
  catch(e){if(cur_id)dirty.add(cur_id);if(e&&e.code==='quota_exceeded')toast('Место на сервере закончилось — сделайте выгрузку JSON');
@@ -250,6 +263,8 @@ async function connect(){
    if(ch){saveLocal();if(!edOpen)render()}
    if(!snap.metadata.fromCache){online=true;if(!dirty.size)setSync('ok','Сохранено на сервере');flush()}
  },e=>{clearTimeout(to);setSync('off','Сервер недоступен — сохранено на планшете')});
+ db.collection('settings').onSnapshot(snap=>{for(const d of snap.docs){if(d.id!=='lists')continue;const r=d.data();
+   if(r&&r.lists&&(r.at||0)>(ST.listsAt||0)){ST.lists=r.lists;ST.listsAt=r.at;for(const k in ST.lists)C[k]=ST.lists[k];saveLocal();if(!edOpen)render()}}},()=>{});
 }
 
 /* ---------- состояние экрана ---------- */
@@ -338,13 +353,14 @@ function render(){const app=$('#app');$('#home').hidden=!cur;
  if(!cur||!W()){cur=null;$('#ttl').textContent='Документация керна';$('#subttl').textContent='Скважины';app.innerHTML=homeHTML();bindHome();return}
  const w=W();$('#ttl').textContent=w.hole||'Без номера';$('#subttl').textContent=[w.deposit,w.area!==w.deposit?w.area:'',fm(depth(w))+' м'].filter(Boolean).join(' · ');
  const iss=issues(w);
- app.innerHTML=`<div class="wrap"><aside class="side"><h3>Колонка скважины</h3><div class="legend"><span>Нажмите на интервал, чтобы открыть</span><span>проба — есть вес</span></div><div class="fig"><svg id="log" role="img" aria-label="Геологическая колонка"></svg></div></aside>
+ const side=tab==='info';
+ app.innerHTML=`<div class="wrap ${side?'':'nos'}">${side?`<aside class="side"><h3>Колонка скважины</h3><div class="legend"><span>Нажмите на интервал, чтобы открыть</span><span>проба — есть вес</span></div><div class="fig"><svg id="log" role="img" aria-label="Геологическая колонка"></svg></div></aside>`:''}
  <main class="main"><nav class="tabs" role="tablist">${ORDER.map(k=>{const n=S[k]?(w[k]||[]).length:'';const e=k==='check'&&iss.some(i=>i.lvl==='e');
   return `<button class="tab ${k===tab?'on':''}" data-t="${k}" role="tab">${S[k]?S[k].t:TABN[k]}${n!==''?`<span class="n">${n}</span>`:''}${k==='check'?`<span class="n">${iss.length}</span>`:''}${e?'<span class="e"></span>':''}</button>`}).join('')}</nav>
  <section id="pane">${pane(w,iss)}</section></main></div>`;
  app.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
  const on=app.querySelector('.tab.on');if(on)on.scrollIntoView({block:'nearest',inline:'center'});
- bindPane(w);pin();if(ro)ro.disconnect();ro=new ResizeObserver(drawLog);ro.observe($('#log'));
+ bindPane(w);pin();if(ro)ro.disconnect();if(!side)return;ro=new ResizeObserver(drawLog);ro.observe($('#log'));
  $('#log').onclick=e=>{const h=e.target.closest('.hit');if(h){tab=h.dataset.k;openEd(h.dataset.k,h.dataset.id)}}}
 
 function homeHTML(){const ws=Object.values(ST.wells).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
@@ -360,9 +376,10 @@ function bindHome(){const nw=()=>newWell();$('#new')&&($('#new').onclick=nw);$('
  document.querySelectorAll('.card').forEach(c=>c.onclick=()=>go(c.dataset.id,'info'));
  $('#imp').onclick=()=>$('#file').click();$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
   try{const x=JSON.parse(await f.text());const list=Array.isArray(x)?x:x.wells?Object.values(x.wells):[x];let n=0;
+   if(x&&x.lists&&(x.listsAt||0)>(ST.listsAt||0)){Object.assign(ST.lists,x.lists);ST.listsAt=x.listsAt;for(const k in ST.lists)C[k]=ST.lists[k];listsDirty=true}
    for(const w of list){if(!w||!w.hole)continue;w.id=w.id||'w'+uid();prepIds(w);ST.wells[w.id]=w;delete ST.deleted[w.id];touch(w);n++}toast(`Загружено скважин: ${n}`);render()}catch(err){toast('Файл не читается как JSON')}}}
 function prepIds(w){for(const k in S)(w[k]=w[k]||[]).forEach(r=>r._id=r._id||uid())}
-function newWell(){const w={id:'w'+uid(),hole:'',deposit:C.deposit[0]?.[0]||'',area:'',purpose:'ПОР',decl:6,sgMode:'template',dtype:'DDH',staff:{},lab:C.lab[0]||'',start:new Date().toISOString().slice(0,10)};
+function newWell(){const w={id:'w'+uid(),hole:'',deposit:listVals('deposit')[0]||'',area:'',purpose:'ПОР',decl:6,sgMode:'template',dtype:'DDH',staff:{},lab:listVals('lab')[0]||'',start:new Date().toISOString().slice(0,10)};
  prepIds(w);ST.wells[w.id]=w;delete ST.deleted[w.id];touch(w);go(w.id,'info')}
 
 /* ---------- панели ---------- */
@@ -372,10 +389,12 @@ function pane(w,iss){
  const qcb=tab==='samples'?`<button class="btn" data-qc="CRM">+ CRM</button><button class="btn" data-qc="Blanc">+ Бланк</button><button class="btn" data-qc="Abrasion duplicate">+ Дубл. истир.</button><button class="btn" data-qc="Crushing duplicate">+ Дубл. дробл.</button>`:'';
  let info='';if(tab==='samples'){const q=qc(w);info=`<div class="kpi"><div><b>${q.o}</b><span>рядовых</span></div><div><b>${q.crm}</b><span>CRM · ${q.p(q.crm)}</span></div><div><b>${q.bl}</b><span>бланков · ${q.p(q.bl)}</span></div><div><b>${q.ab+q.cr+q.tw}</b><span>дубликатов · ${q.p(q.ab+q.cr+q.tw)}</span></div><div><b>${q.all}</b><span>всего</span></div></div>`}
  if(tab==='runs'&&a.length){const L=a.reduce((x,r)=>x+(num(r.t)-num(r.f)||0),0),R=a.reduce((x,r)=>x+(num(r.rec)||0),0);info=`<div class="kpi"><div><b>${fm(L)} м</b><span>пробурено</span></div><div><b>${fm(R,1)} м · ${pct(R,L)}</b><span>выход керна</span></div></div>`}
- return `<div class="bar"><h2>${s.t}</h2>${qcb}<button class="btn pri" id="add">+ Добавить</button>${info}</div>
- ${a.length?`<div class="${tab==='samples'||tab==='runs'?'scroll':''}"><table class="stack"><thead><tr>${s.head.map((h,i)=>`<th class="${rc.includes(i)?'r':''}">${h}</th>`).join('')}</tr></thead><tbody>
- ${a.map((r,i)=>`<tr data-id="${esc(r._id)}" class="${tab==='samples'&&isQC(r)?'qc':''}">${s.row(r,i,w).map((v,j)=>{const h=s.head[j];
-   const code=['Порода','Диам.','IRS'].includes(h);return `<td class="${rc.includes(j)?'r':''}${h==='Описание'?' desc':''}">${v!==''&&v!=null&&code?`<span class="code">${esc(v)}</span>`:esc(v)}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>`
+ const showC=ST.showCodes!==false,cols=s.head.map((h,i)=>i).filter(i=>showC||s.head[i]!=='Геокод');
+ const chk=s.desc?`<label class="chk"><input type="checkbox" id="showc" ${showC?'checked':''}>Геокоды</label>`:'';
+ return `<div class="bar"><h2>${s.t}</h2>${chk}${qcb}<button class="btn pri" id="add">+ Добавить</button>${info}</div>
+ ${a.length?`<div class="${tab==='samples'||tab==='runs'?'scroll':''}"><table class="stack"><thead><tr>${cols.map(i=>`<th class="${rc.includes(i)?'r':''}">${s.head[i]}</th>`).join('')}</tr></thead><tbody>
+ ${a.map((r,i)=>{const row=s.row(r,i,w);return `<tr data-id="${esc(r._id)}" class="${tab==='samples'&&isQC(r)?'qc':''}">${cols.map(j=>{const v=row[j],h=s.head[j];
+   const code=['Порода','Диам.','IRS'].includes(h);return `<td class="${rc.includes(j)?'r':''}${h==='Описание'?' desc':''}">${h==='Геокод'?v.map(c=>`<span class="code">${esc(c)}</span>`).join(' '):v!==''&&v!=null&&code?`<span class="code">${esc(v)}</span>`:esc(v)}</td>`}).join('')}</tr>`}).join('')}</tbody></table></div>`
  :`<div class="empty">Записей пока нет. Нажмите «+ Добавить».</div>`}`}
 function bindPane(w){const p=$('#pane');if(!p)return;
  if(tab==='info'){p.querySelectorAll('[data-w]').forEach(el=>el.oninput=el.onchange=()=>{const k=el.dataset.w;const v=el.value;
@@ -387,21 +406,26 @@ function bindPane(w){const p=$('#pane');if(!p)return;
  if(tab==='export'){bindExport(w);return}
  if(tab==='geol')return;
  if(tab==='acts'){bindActs(w);return}
+ const sc=$('#showc');if(sc)sc.onchange=()=>{ST.showCodes=sc.checked;saveLocal();render()};
  p.querySelectorAll('tbody tr').forEach(tr=>tr.onclick=()=>openEd(tab,tr.dataset.id));$('#add').onclick=()=>openEd(tab,null);
  p.querySelectorAll('[data-qc]').forEach(b=>b.onclick=()=>openEd('samples',null,b.dataset.qc))}
 
 const opt=(set,v)=>`<option value="">—</option>`+(C[set]||[]).map(r=>`<option value="${esc(r[0])}" ${String(r[0])===String(v??'')?'selected':''}>${esc(r[0])}${r[1]?' — '+esc(r[1]):''}</option>`).join('');
+const seedList=k=>[...new Set(Object.values(ST.wells).map(w=>k.startsWith('staff.')?(w.staff||{})[k.slice(6)]:w[k]).filter(x=>x!=null&&String(x).trim()!=='').map(String))];
+const listVals=set=>(C[set]??seedList(set)).map(x=>Array.isArray(x)?String(x[0]):x);
+const selC=(set,v,a,lt)=>`<span class="sw"><select ${a}>${opt(set,v)}</select><button type="button" class="ed" data-list="${set}" data-kind="code" data-lt="${esc(lt||'')}" title="Изменить список">✎</button></span>`;
+const selL=(set,v,a,lt)=>`<span class="sw"><select ${a}>${optL(listVals(set),v)}</select><button type="button" class="ed" data-list="${set}" data-kind="list" data-lt="${esc(lt||'')}" title="Изменить список">✎</button></span>`;
 const optL=(list,v)=>`<option value="">—</option>`+list.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')+(v&&!list.includes(v)?`<option selected>${esc(v)}</option>`:'');
 function infoHTML(w){const I=(k,l,t='text',o={})=>{const v=k.startsWith('staff.')?(w.staff||{})[k.slice(6)]:w[k];
-  return `<label class="f ${o.wide?'wide':''}">${l}${t==='sel'?`<select data-w="${k}">${o.set?opt(o.set,v):optL(o.list,v)}</select>`:`<input data-w="${k}" type="${t==='date'?'date':'text'}" ${t==='num'?'inputmode="decimal"':''} value="${esc(v??'')}">`}</label>`};
- return `<div class="bar"><h2>Информация по скважине</h2></div><p class="hint">Изменения сохраняются сразу.</p>
- <fieldset><legend>Расположение</legend><div class="grid">${I('hole','Номер скважины')}${I('company','Организация')}${I('deposit','Месторождение','sel',{list:C.deposit.map(r=>r[0])})}${I('area','Участок')}${I('mine','Шахта / карьер')}${I('horizon','Горизонт')}${I('profile','Профиль')}${I('purpose','Назначение бурения','sel',{set:'purpose'})}</div></fieldset>
+  return `<label class="f ${o.wide?'wide':''}">${l}${t==='sel'?(o.set?selC(o.set,v,`data-w="${k}"`,l):selL(o.ls||k,v,`data-w="${k}"`,l)):`<input data-w="${k}" type="${t==='date'?'date':'text'}" ${t==='num'?'inputmode="decimal"':''} value="${esc(v??'')}">`}</label>`};
+ return `<div class="bar"><h2>Информация по скважине</h2></div><p class="hint">Изменения сохраняются сразу. Списки меняются кнопкой ✎ рядом с ними.</p>
+ <fieldset><legend>Расположение</legend><div class="grid">${I('hole','Номер скважины')}${I('company','Организация','sel')}${I('deposit','Месторождение','sel',{ls:'deposit'})}${I('area','Участок','sel')}${I('mine','Шахта / карьер')}${I('horizon','Горизонт')}${I('profile','Профиль')}${I('purpose','Назначение бурения','sel',{set:'purpose'})}</div></fieldset>
  <fieldset><legend>Даты</legend><div class="grid">${I('start','Начало бурения','date')}${I('end','Конец бурения','date')}${I('logStart','Начало документации','date')}${I('logEnd','Конец документации','date')}</div></fieldset>
  <fieldset><legend>Проект</legend><div class="grid">${I('pE','Восток (Y)','num')}${I('pN','Север (X)','num')}${I('pZ','Отметка Z','num')}${I('pAz','Азимут, °','num')}${I('pDip','Угол наклона, °','num')}${I('pDepth','Глубина, м','num')}</div></fieldset>
  <fieldset><legend>Факт</legend><div class="grid">${I('fE','Восток (Y)','num')}${I('fN','Север (X)','num')}${I('fZ','Отметка Z','num')}${I('fAz','Азимут, °','num')}${I('fDip','Угол наклона, °','num')}${I('fDepth','Принятая глубина, м','num')}${I('fDepthCtl','Глубина по контр. замеру, м','num')}${I('fDepthLog','Глубина по бур. журналу, м','num')}</div></fieldset>
- <fieldset><legend>Бурение</legend><div class="grid">${I('rig','Буровой станок','sel',{list:C.rig.map(r=>r[0])})}${I('dtype','Тип бурения','sel',{set:'drillType'})}${I('dStart','Начальный диаметр','sel',{set:'diam'})}${I('dEnd','Конечный диаметр','sel',{set:'diam'})}${I('decl','Магнитное склонение, °','num')}</div></fieldset>
- <fieldset><legend>Опробование и удельный вес</legend><div class="grid">${I('order','Наряд-заказ по умолчанию')}${I('lab','Лаборатория','sel',{list:C.lab})}<label class="f">Расчёт удельного веса<select data-w="sgMode"><option value="template" ${w.sgMode!=='arch'?'selected':''}>Как в шаблоне: сух ÷ в воде</option><option value="arch" ${w.sgMode==='arch'?'selected':''}>Метод Архимеда: сух ÷ (сух − в воде)</option></select></label></div></fieldset>
- <fieldset><legend>Документация керна</legend><div class="grid">${I('staff.accepted','Скважину принял')}${I('staff.logger','Документатор')}${I('staff.checked','Документацию проверил')}${I('staff.surveyor','Маркшейдер')}${I('staff.driller','Буровой мастер')}${I('staff.geophys','Геофизик')}${I('staff.chief','Начальник ГРС')}</div></fieldset>
+ <fieldset><legend>Бурение</legend><div class="grid">${I('rig','Буровой станок','sel',{ls:'rig'})}${I('dtype','Тип бурения','sel',{set:'drillType'})}${I('dStart','Начальный диаметр','sel',{set:'diam'})}${I('dEnd','Конечный диаметр','sel',{set:'diam'})}${I('decl','Магнитное склонение, °','num')}</div></fieldset>
+ <fieldset><legend>Опробование и удельный вес</legend><div class="grid">${I('order','Наряд-заказ по умолчанию')}${I('lab','Лаборатория','sel',{ls:'lab'})}<label class="f">Расчёт удельного веса<select data-w="sgMode"><option value="template" ${w.sgMode!=='arch'?'selected':''}>Как в шаблоне: сух ÷ в воде</option><option value="arch" ${w.sgMode==='arch'?'selected':''}>Метод Архимеда: сух ÷ (сух − в воде)</option></select></label></div></fieldset>
+ <fieldset><legend>Документация керна</legend><div class="grid">${I('staff.accepted','Скважину принял','sel')}${I('staff.logger','Документатор','sel')}${I('staff.checked','Документацию проверил','sel')}${I('staff.surveyor','Маркшейдер','sel')}${I('staff.driller','Буровой мастер','sel')}${I('staff.geophys','Геофизик','sel')}${I('staff.chief','Начальник ГРС','sel')}</div></fieldset>
  <p><button class="btn del" id="delw">Удалить скважину</button></p>`}
 function checkHTML(w,iss){const e=iss.filter(i=>i.lvl==='e').length;
  return `<div class="bar"><h2>Проверка</h2></div>${iss.length?`<p class="hint">Ошибок ${e}, предупреждений ${iss.length-e}. Нажмите на строку, чтобы исправить.</p><ul class="iss">${iss.map(i=>`<li class="${i.lvl}" data-k="${i.k}" data-id="${esc(i.id||'')}"><b>${i.lvl==='e'?'Ошибка':'Внимание'}:</b> ${esc(i.msg)}</li>`).join('')}</ul>`:`<div class="empty">Ошибок не найдено.</div>`}`}
@@ -410,6 +434,25 @@ function exportHTML(w){return `<div class="bar"><h2>Выгрузка</h2></div>
  <fieldset><legend>Вставить в шаблон</legend><p class="hint">Копирует строки раздела в порядке столбцов шаблона. Вставьте в первую строку данных листа (Ctrl+V).</p><div style="display:flex;flex-wrap:wrap;gap:8px">${Object.keys(S).map(k=>`<button class="btn" data-cp="${k}">${S[k].sheet}</button>`).join('')}</div></fieldset>
  <fieldset><legend>Резервная копия</legend><p class="hint">JSON со всеми данными скважины. Им же можно перенести скважину на другой планшет («Загрузить JSON» на главном экране).</p><button class="btn" id="json">Скачать JSON</button> <button class="btn" id="jsonall">Все скважины в JSON</button></fieldset>
  <p class="note" id="exmsg"></p>`}
+
+/* ---------- правка выпадающих списков ---------- */
+function listEd(set,kind,title){const src=C[set]??seedList(set);const arr=src.length?Array.isArray(src[0]):kind==='code';
+ const rows=src.map(x=>Array.isArray(x)?[...x]:[x]);const ov=document.createElement('div');ov.className='ov top2';
+ const rd=()=>ov.querySelectorAll('.li').forEach(li=>{const r=rows[+li.dataset.i];li.querySelectorAll('input').forEach((el,j)=>r[j]=el.value.trim())});
+ const draw=()=>{ov.innerHTML=`<div class="sheet" role="dialog" aria-modal="true"><h2>Список · ${esc(title||set)}</h2>
+  <p class="hint">${kind==='code'?'Код — в таблицах и Excel; название — в автоописании; третье поле — форма слова для описания (можно не заполнять). ':''}Список общий для всех скважин. Уже введённые в скважины значения не меняются.</p>
+  <div class="lst">${rows.map((r,i)=>`<div class="li" data-i="${i}">${kind==='code'?`<input class="c" value="${esc(r[0]??'')}" placeholder="Код"><input class="n" value="${esc(r[1]??'')}" placeholder="Название"><input class="n2" value="${esc(r[2]??'')}" placeholder="Форма для описания">`:`<input class="n" value="${esc(r[0]??'')}" placeholder="Значение">`}<button type="button" data-rm="${i}" title="Удалить строку" aria-label="Удалить строку">✕</button></div>`).join('')}</div>
+  <p><button class="btn" id="l-add">+ Добавить строку</button></p>
+  <div class="act"><span class="sp"></span><button class="btn" id="l-x">Отмена</button><button class="btn pri" id="l-ok">Сохранить список</button></div></div>`;
+  ov.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{rd();rows.splice(+b.dataset.rm,1);draw()});
+  ov.querySelector('#l-add').onclick=()=>{rd();rows.push(kind==='code'?['','','']:['']);draw();const l=ov.querySelectorAll('.li input');const f=kind==='code'?l[l.length-3]:l[l.length-1];f&&f.focus()};
+  ov.querySelector('#l-x').onclick=()=>ov.remove();
+  ov.querySelector('#l-ok').onclick=()=>{rd();const seen=new Set();const ok=rows.filter(r=>r[0]!==''&&!seen.has(r[0])&&seen.add(r[0]));
+   const out=arr?ok:ok.map(r=>r[0]);ST.lists[set]=out;C[set]=out;ST.listsAt=Date.now();listsDirty=true;saveLocal();schedule();
+   document.querySelectorAll(`[data-list="${CSS.escape(set)}"]`).forEach(b=>{const s=b.previousElementSibling;const v=s.value;s.innerHTML=kind==='code'?opt(set,v):optL(listVals(set),v);s.value=v});
+   ov.remove();toast(`Список «${title||set}» сохранён`)}};
+ draw();ov.onclick=e=>{if(e.target===ov)ov.remove()};document.body.append(ov)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-list]');if(!b)return;e.preventDefault();e.stopPropagation();listEd(b.dataset.list,b.dataset.kind,b.dataset.lt)},true);
 
 /* ---------- редактор записи ---------- */
 function openEd(k,id,qcType){const w=W(),s=S[k];let r=id?(w[k]||[]).find(x=>x._id===id):null;const isNew=!r;
@@ -424,30 +467,32 @@ function openEd(k,id,qcType){const w=W(),s=S[k];let r=id?(w[k]||[]).find(x=>x._i
  else r=JSON.parse(JSON.stringify(r));
  edOpen=true;const ov=document.createElement('div');ov.className='ov';
  const fld=f=>{const v=r[f.k]??'';let inp;
-  if(f.t==='code')inp=`<select data-k="${f.k}">${opt(f.c,v)}</select>`;
-  else if(f.t==='sel')inp=`<select data-k="${f.k}">${optL(C[f.o],v)}</select>`;
+  if(f.t==='code')inp=selC(f.c,v,`data-k="${f.k}"`,f.l);
+  else if(f.t==='sel')inp=selL(f.o,v,`data-k="${f.k}"`,f.l);
   else if(f.t==='area')inp=`<textarea data-k="${f.k}">${esc(v)}</textarea>`;
   else if(f.t==='ctrl')inp=`<input data-k="${f.k}" list="crm" value="${esc(v)}">`;
   else inp=`<input data-k="${f.k}" type="${f.t==='date'?'date':'text'}" ${f.t==='num'?'inputmode="decimal"':''} value="${esc(v)}">`;
   return `<label class="f ${f.wide?'wide':''}">${f.l}${inp}</label>`};
  ov.innerHTML=`<div class="sheet" role="dialog" aria-modal="true"><h2>${isNew?'Новая запись':'Запись'} · ${s.t}</h2><div class="grid">${SUB.includes(k)?`<label class="f wide">Интервал литологии (подставит «от» и «до»)<select id="lsel"><option value="">— свой интервал —</option>${sorted(w,'lith').map(x=>`<option value="${esc(x._id)}" ${num(x.f)===num(r.f)&&num(x.t)===num(r.t)?'selected':''}>${esc(iv(x))} м · ${esc(x.r1)} ${esc(d1('rock',x.r1))}</option>`).join('')}</select></label>`:''}${s.fields.map(fld).join('')}</div>
  <div class="prev" id="pv"></div><datalist id="crm">${C.crm.map(c=>`<option value="${esc(c[0])}">${c[1]} г/т ± ${c[2]}</option>`).join('')}${(w.samples||[]).filter(x=>!isQC(x)).slice(-30).map(x=>`<option value="${esc(x.id)}">`).join('')}</datalist>
- <div class="act">${isNew?'':'<button class="btn del" id="ed-del">Удалить</button>'}<span class="sp"></span><button class="btn" id="ed-x">Отмена</button>${(s.iv||k==='samples'||k==='surv')?'<button class="btn" id="ed-n">Сохранить и следующая</button>':''}<button class="btn pri" id="ed-ok">Сохранить</button></div></div>`;
+ <div class="act">${isNew?'':'<button class="btn del" id="ed-del">Удалить</button>'}<span class="sp"></span><span class="note" id="ed-st"></span><button class="btn" id="ed-x">Закрыть</button>${(s.iv||k==='samples'||k==='surv')?'<button class="btn" id="ed-n">Сохранить и следующая</button>':''}<button class="btn pri" id="ed-ok">Сохранить</button></div></div>`;
  document.body.append(ov);
  const read=()=>{ov.querySelectorAll('[data-k]').forEach(el=>r[el.dataset.k]=el.value.trim?el.value.trim():el.value)};
- const prev=()=>{read();const t=[];if(s.desc)t.push(DESC[s.desc](r));if(s.calc)t.push(s.calc(r,w));const pv=ov.querySelector('#pv');pv.textContent=t.join(' — ');pv.hidden=!t.length};
+ const prev=()=>{read();const t=[];if(s.iv&&k!=='runs')t.push(`Длина интервала ${LEN(r)||'—'} м`);if(s.desc)t.push(DESC[s.desc](r));if(s.calc)t.push(s.calc(r,w));const pv=ov.querySelector('#pv');pv.textContent=t.join(' — ');pv.hidden=!t.length};
  const ls=ov.querySelector('#lsel');if(ls)ls.onchange=()=>{const x=(w.lith||[]).find(y=>y._id===ls.value);if(x){ov.querySelector('[data-k="f"]').value=fm(x.f);ov.querySelector('[data-k="t"]').value=fm(x.t)}prev()};
- ov.addEventListener('input',prev);ov.addEventListener('change',prev);prev();
- const close=()=>{ov.remove();edOpen=false;render()};
- const save=()=>{read();if(s.iv&&k!=='samples'&&(num(r.f)==null||num(r.t)==null)){toast('Заполните «от» и «до»');return false}
-  for(const f of s.fields)if(f.t==='num'&&r[f.k]!==''&&num(r[f.k])==null){toast(`«${f.l}»: нужно число`);return false}
+ let tm=null,chg=false,warned=false,why='';const st=ov.querySelector('#ed-st');
+ const auto=()=>{chg=true;clearTimeout(tm);tm=setTimeout(()=>{if(save(true)){chg=false;st.textContent='Сохранено автоматически'}else st.textContent='Не сохранено: '+why},700)};
+ ov.addEventListener('input',prev);ov.addEventListener('change',prev);prev();ov.addEventListener('input',auto);ov.addEventListener('change',auto);
+ const close=()=>{clearTimeout(tm);if(chg&&!save(true)&&!warned){warned=true;toast(`Не сохранено: ${why}. Нажмите «Закрыть» ещё раз, чтобы выйти без сохранения`);return}ov.remove();edOpen=false;render()};
+ const save=(quiet)=>{read();const no=m=>{why=m;if(!quiet)toast(m);return false};if(s.iv&&k!=='samples'&&(num(r.f)==null||num(r.t)==null))return no('заполните «от» и «до»');
+  for(const f of s.fields)if(f.t==='num'&&r[f.k]!==''&&num(r[f.k])==null)return no(`«${f.l}»: нужно число`);
   for(const f of s.fields)if(f.t==='num'&&num(r[f.k])!=null)r[f.k]=num(r[f.k]);
   const ww=ST.wells[w.id]||w;if(ww!==w){ST.wells[w.id]=ww}ww[k]=ww[k]||[];const tgt=ww[k];const i=tgt.findIndex(x=>x._id===r._id);if(i>=0)tgt[i]=r;else tgt.push(r);touch(ww);return true;
   w[k]=w[k]||[];const i2=w[k].findIndex(x=>x._id===r._id);if(i>=0)w[k][i]=r;else w[k].push(r);touch(w);return true};
- ov.querySelector('#ed-ok').onclick=()=>{if(save())close()};
+ ov.querySelector('#ed-ok').onclick=()=>{if(save()){chg=false;close()}};
  ov.querySelector('#ed-x').onclick=close;ov.onclick=e=>{if(e.target===ov)close()};
- const n=ov.querySelector('#ed-n');if(n)n.onclick=()=>{if(save()){ov.remove();edOpen=false;render();openEd(k,null)}};
- const dl=ov.querySelector('#ed-del');if(dl)dl.onclick=()=>{const i=w[k].findIndex(x=>x._id===r._id);const old=w[k][i];w[k].splice(i,1);touch(w);close();
+ const n=ov.querySelector('#ed-n');if(n)n.onclick=()=>{if(save()){clearTimeout(tm);ov.remove();edOpen=false;render();openEd(k,null)}};
+ const dl=ov.querySelector('#ed-del');if(dl)dl.onclick=()=>{clearTimeout(tm);chg=false;const i=w[k].findIndex(x=>x._id===r._id);const old=w[k][i];w[k].splice(i,1);touch(w);close();
   toast('Запись удалена',()=>{w[k].splice(i,0,old);touch(w);render()})};
  document.addEventListener('keydown',function esck(e){if(e.key==='Escape'&&edOpen){close();document.removeEventListener('keydown',esck)}});
  const first=ov.querySelector(isNew&&s.iv?'[data-k="t"]':'[data-k]');if(first)setTimeout(()=>first.focus(),50)}
@@ -472,16 +517,17 @@ function geolRows(w){const key=v=>Math.round(num(v)*1000);const rows=new Map();c
  return out}
 const LC=[7,8,9,10,11,12,13];
 function geolSpans(R){const sp=Array(R.length).fill(0);let st=-1;R.forEach((r,i)=>{if(r[7]!==''){st=i;sp[i]=1}else if(st>=0){sp[st]++;sp[i]=-1}});return sp}
-function geolHTML(w){const R=geolRows(w),SP=geolSpans(R);const ORD=[0,1,2,3,4,5,6,7,8,9,10,11,12,14,15,16,17,13];
+function geolHTML(w){const R=geolRows(w),SP=geolSpans(R);const ORD=[0,1,2,3,4,5,6,14,15,16,17,7,8,9,10,11,12,13];
  return `<div class="bar"><h2>Геологическое описание</h2></div><p class="hint">Сводка как лист ГеолОпис: рейсы, литология с изменениями, тектоникой, прожилками и минерализацией, пробы — по глубине. Собирается сама из разделов.</p>
- ${R.length?`<div class="scroll"><table class="geol"><thead><tr><th colspan="3">Рейс</th><th colspan="2">Выход</th><th colspan="2">RQD</th><th colspan="6">Литология</th><th colspan="4">Проба</th><th>Описание</th></tr>
+ ${R.length?`<div class="scroll"><table class="geol"><thead><tr><th colspan="3">Рейс</th><th colspan="2">Выход</th><th colspan="2">RQD</th><th colspan="4">Проба</th><th colspan="6">Литология</th><th>Описание</th></tr>
  <tr>${ORD.map(i=>`<th class="${[13,14,10,12].includes(i)?'':'r'}">${i===13?'породы':GH[i]}</th>`).join('')}</tr></thead><tbody>
- ${R.map((r,ri)=>`<tr class="${SP[ri]>0?'ls':''}">${ORD.filter(i=>!(LC.includes(i)&&SP[ri]<0)).map(i=>[r[i],i]).map(([v,i])=>`<td ${LC.includes(i)&&SP[ri]>1?`rowspan="${SP[ri]}"`:''} class="${LC.includes(i)&&SP[ri]>0?'lc ':''}${i===13?'desc':[14,10,12].includes(i)?'':'r'}">${i===4||i===6?(v===''?'':Math.round(v*100)+'%'):esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">Нет данных — заполните рейсы, литологию или пробы.</div>'}`}
+ ${R.map((r,ri)=>`<tr class="${SP[ri]>0?'ls':''}">${ORD.filter(i=>!(LC.includes(i)&&SP[ri]<0)).map(i=>[r[i],i]).map(([v,i])=>`<td ${LC.includes(i)&&SP[ri]>1?`rowspan="${SP[ri]}"`:''} class="${LC.includes(i)&&SP[ri]>0?'lc ':''}${i===13?'desc':[14,10,12].includes(i)?'':'r'}">${i===4||i===6?(v===''?'':Math.round(v*100)+'%'):typeof v==='number'?fm(v):esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">Нет данных — заполните рейсы, литологию или пробы.</div>'}`}
 
 /* ---------- акты ---------- */
 const dmy=v=>{if(!v)return '';const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(v);return m?`${m[3]}.${m[2]}.${m[1]}`:v};
 const BL='____________';
 const val=(v,u='')=>v===''||v==null?BL:(v+u);
+const dash=rows=>rows.map(([a,v])=>({p:`${a} – ${v}`}));
 function runStats(w,a,b){let L=0,R=0;for(const r of w.runs||[]){const f=num(r.f),t=num(r.t),rec=num(r.rec);if(f==null||t==null||t<=f)continue;
  const o=Math.max(0,Math.min(b,t)-Math.max(a,f));if(!o)continue;L+=o;R+=(rec||0)*o/(t-f)}return {L,R,p:L?Math.round(R/L*1000)/10:null}}
 function construct(w){const a=sorted(w,'runs');const out=[];for(const r of a){const l=out[out.length-1];if(l&&l.dia===r.dia&&Math.abs(l.t-num(r.f))<0.01)l.t=num(r.t);else out.push({dia:r.dia,f:num(r.f),t:num(r.t)})}return out}
@@ -492,7 +538,7 @@ const ACTS={
  zal:{t:'О заложении скважины',sheet:'АктЗал',date:w=>w.start,team:'glm',
   inp:[['minOre','Мин. выход по рудному телу, %',()=>'95'],['minHost','Мин. выход по вмещающим, %',()=>'95'],['by','Вынесена на местность',()=>'маркшейдером']],
   body:(w,a)=>[{p:`сего числа произвели заложение скважины ${w.hole||BL}.`},
-   {tbl:[['Дата заложения',val(dmy(w.start))],['Начальный диаметр',val(d1('diam',w.dStart),' мм')],['Конечный диаметр',val(d1('diam',w.dEnd),' мм')],['Азимут',val(fm(w.pAz),'°')],['Угол наклона',val(fm(w.pDip),'°')],['Проектная глубина',val(fm(w.pDepth),' м')]]},
+   ...dash([['Дата заложения',val(dmy(w.start))],['Начальный диаметр',val(d1('diam',w.dStart),' мм')],['Конечный диаметр',val(d1('diam',w.dEnd),' мм')],['Азимут',val(fm(w.pAz),'°')],['Угол наклона',val(fm(w.pDip),'°')],['Проектная глубина',val(fm(w.pDepth),' м')]]),
    {p:'Скважина заложена в соответствии с проектом.'},{p:`Целевое назначение скважины: ${val(d1('purpose',w.purpose)||w.purpose)}.`},
    {p:`Скважина вынесена на местность ${val(a.by)}. Проектный геолого-технический наряд прилагается.`},
    {p:`Установленный минимальный линейный выход керна: по рудному телу – ${val(a.minOre,'%')}, по вмещающим породам – ${val(a.minHost,'%')}.`}]},
@@ -530,8 +576,8 @@ const ACTS={
 };
 function depthBody(w,a){const L=num(a.log),K=num(a.ctl);const diff=L!=null&&K!=null?fm(Math.abs(L-K),2):'';
  return [{p:`Составили настоящий акт о том, что произведён контрольный замер глубины скважины № ${w.hole||BL}.`},{p:'При замере установлена глубина:'},
-  {tbl:[['по буровому журналу',val(a.log,' м')],['по контрольному замеру',val(a.ctl,' м')],['разница',val(diff,' м')]]},
-  {p:`Разница объясняется: ${diff==='0'?'расхождения нет':val(a.why)}.`},{p:`Фактическая принятая глубина ${val(a.acc,' м')}.`}]}
+  ...dash([['по буровому журналу',val(a.log,' м')],['по контрольному замеру',val(a.ctl,' м')],['разница',val(diff,' м')]]),
+  {p:`Разница объясняется: ${L!=null&&K!=null&&Math.abs(L-K)<0.005?'расхождения нет':val(a.why)}.`},{p:`Фактическая принятая глубина ${val(a.acc,' м')}.`}]}
 function actVals(w,k){const s=(w.acts||{})[k]||{};const o={};for(const [f,,def] of ACTS[k].inp)o[f]=(s[f]!==undefined&&s[f]!=='')?s[f]:def(w);return o}
 function actBlocks(w,k){const A=ACTS[k],a=actVals(w,k);const T=team(w,[...A.team]);const dt=A.date?A.date(w,a):'';
  return [{p:w.company||'ТОО «__________»',b:1},{p:val(w.deposit)},{p:dt?dmy(dt):BL,r:1},{gap:1},{p:'АКТ',b:1,c:1,s:32},{p:`${ACT_TITLE[k]} скважины № ${w.hole||BL}`,c:1,b:1},{gap:1},
@@ -541,7 +587,7 @@ function actHTML(w,k){return actBlocks(w,k).map(b=>{
  if(b.gap)return '<div style="height:10px"></div>';
  const hl=s=>esc(s).replaceAll(BL,'<span class="blank">'+BL+'</span>');
  if(b.p!=null){const t=b.p==='АКТ'?'АКТ':b.p;return `<p style="${b.c?'text-align:center;':''}${b.r?'text-align:right;':''}${b.b?'font-weight:700;':''}${b.s?'font-size:22px;letter-spacing:.2em;':''}">${hl(t)}</p>`}
- if(b.sig)return `<table class="sig">${b.sig.map(([r,n])=>`<tr><td>${esc(r)}</td><td>${b.plain?'':'<span class="line"></span>'}</td><td>${n?esc(n):'<span class="blank">'+BL+'</span>'}</td></tr>`).join('')}</table>`;
+ if(b.sig)return `<table class="sig">${b.sig.map(([r,n])=>`<tr><td>${esc(r)}</td><td>${n?esc(n):'<span class="blank">'+BL+'</span>'}</td><td>${b.plain?'':'<span class="line"></span>'}</td></tr>`).join('')}</table>`;
  if(b.tbl)return `<table class="kv">${b.tbl.map(([a,v])=>`<tr><td>${esc(a)}</td><td>${hl(v)}</td></tr>`).join('')}</table>`;
  if(b.grid)return `<table class="grd"><tr>${b.grid.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr>${b.grid.rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`;return ''}).join('')}
 let actK='zal';
@@ -575,7 +621,7 @@ function makeDocx(docs){const x=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&am
  const W=9638;
  const body=docs.map((blocks,di)=>(di?'<w:p><w:r><w:br w:type="page"/></w:r></w:p>':'')+blocks.map(b=>{
   if(b.gap)return par('');if(b.p!=null)return par(b.p,{b:b.b,c:b.c,r:b.r,s:b.s?32:24});
-  if(b.sig)return tbl(b.sig.map(([r,n])=>[r,b.plain?'':'______________',n||'______________']),[4300,2600,2738],false);
+  if(b.sig)return tbl(b.sig.map(([r,n])=>[r,n||'______________',b.plain?'':'______________']),[4300,2938,2400],false);
   if(b.tbl)return tbl(b.tbl,[4300,5338],true);
   if(b.grid){const n=b.grid.head.length;const w=Math.floor(W/n);return tbl([b.grid.head,...b.grid.rows],Array(n).fill(w),true,true)}return ''}).join('')).join('');
  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1418" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr></w:body></w:document>`;
@@ -609,7 +655,7 @@ function bindExport(w){
  document.querySelectorAll('[data-cp]').forEach(b=>b.onclick=async()=>{const k=b.dataset.cp;const tsv=tableRows(w,k).map(r=>r.map(v=>String(v).replace(/\t|\n/g,' ').replace(/^(\d+)\.(\d+)$/,'$1,$2')).join('\t')).join('\n');
   try{await navigator.clipboard.writeText(tsv);$('#exmsg').textContent=`Скопировано строк: ${tableRows(w,k).length} (${S[k].sheet}).`}catch(e){$('#exmsg').textContent='Браузер не дал доступ к буферу обмена.'}});
  $('#json').onclick=()=>save(`${w.hole||'скважина'}.json`,JSON.stringify(w,null,1));
- $('#jsonall').onclick=()=>save(`скважины_${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({wells:ST.wells},null,1))}
+ $('#jsonall').onclick=()=>save(`скважины_${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({wells:ST.wells,lists:ST.lists,listsAt:ST.listsAt||0},null,1))}
 
 /* ---------- свайп влево/вправо по вкладкам ---------- */
 let sw=null;
