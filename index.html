@@ -632,26 +632,75 @@ function makeDocx(docs){const x=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&am
   ['word/document.xml',doc],['word/styles.xml',styles]])}
 
 /* ---------- выгрузка ---------- */
-function infoRows(w){const s=w.staff||{},q=qc(w);return [['ИНФОРМАЦИЯ ПО СКВАЖИНЕ'],['Расположение','Месторождение',w.deposit],['','Участок',w.area],['','Шахта',w.mine],['','Горизонт',w.horizon],['','Профиль',w.profile],['','Назначение бурения',w.purpose],['','Номер скважины',w.hole],
- ['Дата','Начало бурения',w.start],['','Конец бурения',w.end],['Проект','Восток (Y)',num(w.pE)],['','Север (X)',num(w.pN)],['','Абсолютная высотная отметка (Z)',num(w.pZ)],['','Азимут',num(w.pAz)],['','Угол наклона',num(w.pDip)],['','Глубина',num(w.pDepth)],
+function infoRows(w){const s=w.staff||{},q=qc(w);return [['Расположение','Месторождение',w.deposit,'y'],['','Участок',w.area,'y'],['','Шахта',w.mine,'y'],['','Горизонт',w.horizon],['','Профиль',w.profile],['','Назначение бурения',w.purpose,'y'],['','Номер скважины',w.hole],
+ ['Дата','Начало бурения',dmy(w.start)],['','Конец бурения',dmy(w.end)],['Проект','Восток (Y)',num(w.pE)],['','Север (X)',num(w.pN)],['','Абсолютная высотная отметка (Z)',num(w.pZ)],['','Азимут',num(w.pAz)],['','Угол наклона',num(w.pDip)],['','Глубина',num(w.pDepth)],
  ['Факт','Восток (Y)',num(w.fE)],['','Север (X)',num(w.fN)],['','Абсолютная высотная отметка (Z)',num(w.fZ)],['','Азимут',num(w.fAz)],['','Угол наклона',num(w.fDip)],['','Принятая глубина',num(w.fDepth)],['','Глубина по конт. замеру',num(w.fDepthCtl)],['','Глубина по бур. журналу',num(w.fDepthLog)],
- ['Параметры бурения','Начальный диаметр бурения',d1('diam',w.dStart)],['','Конечный диаметр бурения',d1('diam',w.dEnd)],['','Наименование бурового станка',w.rig],['','Тип бурения',w.dtype],
- ['Пробы','Original sample',q.o],['','CRM',q.crm],['','Blanc',q.bl],['','Abrasion duplicate',q.ab],['','Crushing duplicate',q.cr],['','Общее',q.all],['','Кол-во керновых ящиков',(w.boxes||[]).length],
- ['Документация керна','Скважину принял',s.accepted],['','Документатор',s.logger],['','Начало документации',w.logStart],['','Конец документации',w.logEnd],['','Документацию проверил',s.checked],['','Маркшейдер',s.surveyor],['','Буровой мастер',s.driller],['','Геофизик',s.geophys],['','Начальник ГРС',s.chief]].map(r=>r.map(v=>v??''))}
+ ['Параметры бурения','Начальный диаметр бурения',num(d1('diam',w.dStart))??d1('diam',w.dStart),'g'],['','Конечный диаметр бурения',num(d1('diam',w.dEnd))??d1('diam',w.dEnd),'g'],['','Наименование бурового станка',w.rig,'y'],['','Тип бурения',w.dtype,'y'],
+ ['Пробы','Керновая',q.o,'g'],['','Контрольные пробы',q.crm+q.bl+q.ab+q.cr+q.tw,'g'],['','Стандарт',q.crm,'g'],['','Холостая проба',q.bl,'g'],['','Дубл.истр',q.ab,'g'],['','Дубл.др',q.cr,'g'],['','Полевой дубликат',q.tw,'g'],['','Кол-во керновых ящиков',(w.boxes||[]).length,'g'],
+ ['Документация керна','Скважину принял',s.accepted,'y'],['','Документатор',s.logger,'y'],['','Начало документации',dmy(w.logStart)],['','Конец документации',dmy(w.logEnd)],['','Документацию проверил',s.checked,'y'],['','Маркшейдер',s.surveyor,'y'],['','Буровой мастер',s.driller,'y'],['','Геофизик',s.geophys,'y'],['','Начальник ГРС',s.chief,'y']].map(r=>r.map(v=>v??''))}
 const tableRows=(w,k)=>sorted(w,k).map((r,i)=>S[k].xr(r,i,w).map(v=>v==null||Number.isNaN(v)?'':v));
-let XL=null;const loadXL=()=>XL?Promise.resolve(XL):new Promise((ok,no)=>{const s=document.createElement('script');s.src='xlsx.full.min.js';s.onload=()=>ok(XL=window.XLSX);s.onerror=()=>no();document.head.append(s)});
+
+/* ---------- Excel как в шаблоне (оформление — модуль xlsx-js-style) ---------- */
+const XB={style:'thin',color:{rgb:'000000'}},XBR={top:XB,bottom:XB,left:XB,right:XB},HF='F2F2F2',YF='FFFFCC';
+const xs=(o={})=>{const s={font:{name:o.f||'Times New Roman',sz:o.sz||10,bold:!!o.b},alignment:{horizontal:o.h||'center',vertical:o.v||'center',wrapText:!!o.wr}};
+ if(o.rot)s.alignment.textRotation=o.rot;if(o.bd)s.border=XBR;if(o.fill)s.fill={patternType:'solid',fgColor:{rgb:o.fill}};if(o.z)s.numFmt=o.z;if(o.u)s.font.underline=true;if(o.shr)s.alignment.shrinkToFit=true;return s};
+const NAV1=[['параметры','Информация_по_скважине'],['рейсы','Рейсы'],['инклинометрия','Инклинометрия'],['ящики','Опись_ящиков'],['удельный вес','Удельный_вес'],['ГеолОпис','ГеолОпис']];
+const NAV2=[['пробы','Опробование'],['литология','Литология'],['под_интервал','Под_интервал'],['изменение','Изменение'],['минер-ция','Минер-ция'],['тектоника','Тектоника']];
+function xsheet(X){const ws={},mg=[];let R=0,Cn=0;
+ const put=(r,c,v,s,link)=>{if(v==null)v='';const cell={v,t:typeof v==='number'?'n':'s',s};if(s&&s.numFmt&&typeof v==='number')cell.z=s.numFmt;if(link)cell.l={Target:link};ws[X.utils.encode_cell({r,c})]=cell;R=Math.max(R,r);Cn=Math.max(Cn,c)};
+ return {put,merge:(r0,c0,r1,c1)=>mg.push({s:{r:r0,c:c0},e:{r:r1,c:c1}}),
+  nav(c0){[NAV1,NAV2].forEach((row,r)=>row.forEach(([t,sh],i)=>put(r,c0+i,t,xs({bd:1,fill:HF,u:1,sz:8}),`#'${sh}'!A1`)))},
+  done(cols,rows){ws['!ref']=X.utils.encode_range({s:{r:0,c:0},e:{r:R,c:Cn}});ws['!merges']=mg;if(cols)ws['!cols']=cols.map(w=>({wch:w}));if(rows)ws['!rows']=rows;return ws}}}
+const XL_T={
+ surv:{title:'ИНКЛИНОМЕТРИЯ',m:[0,1,2,3],w:[13,10,14.3,16.1,24]},
+ boxes:{title:'ОПИСЬ КЕРНОВЫХ ЯЩИКОВ',grp:[[1,3,'Интервалы']],m:[1,2,3],w:[16,13.7,15.1,13.3,34]},
+ sg:{title:'УДЕЛЬНЫЙ ВЕС',grp:[[0,2,'Интервал']],m:[0,1,2],z3:[6],w:[8.9,8.9,8.9,10.6,12,12,12]},
+ runs:{title:'РЕЙСЫ',tc:0,grp:[[3,5,'Интервал'],[6,7,'Выход керна'],[8,9,'Выход целостности породы'],[10,11,'Показатель прочности породы (RQD)'],[12,14,'Количество трещин']],
+  sub:{6:'м',7:'%',8:'м',9:'%',10:'м',11:'%',12:'0-30',13:'30-60',14:'60-90'},pc:[7,9,11],m:[3,4,5,6,8,10],dt:[1],w:[8.9,11,16.7,8.6,8.6,9,8,8,8,8,8,8,7.3,7.3,7.3,8.9,8.9,25]},
+ lith:{title:'ЛИТОЛОГИЯ',grp:[[0,12,'Геологический интервал']],hb:1,m:[0,1,2],desc:[13,14],w:[7.1,7.7,10.3,12.6,10,11,10,13,12.3,10,10,10.4,14.4,18.4,46.4,6]},
+ alt:{title:'ВТОРИЧНЫЕ ИЗМЕНЕНИЯ',tc:2,grp:[[0,12,'Вторичные изменения']],hb:1,m:[0,1,2],desc:[12,13],w:[8.9,8.9,8.9,10.7,12,13.4,9.7,12.6,8.9,8.9,8.9,8.9,12.3,56.4,6]},
+ vein:{title:'ПОД ИНТЕРВАЛЫ',tc:2,grp:[[0,8,'Прожилкование']],hb:1,sub:{6:'верх. конт.',7:'ниж. конт.'},m:[0,1,2],desc:[8,9],w:[7.6,7.7,10.3,14.7,10.7,10.6,13.4,12.9,14.3,65.7,8.4]},
+ tect:{title:'ТЕКТОНИЧЕСКИЕ НАРУШЕНИЯ',tc:2,grp:[[0,7,'Тектонические нарушения']],hb:1,m:[0,1,2],desc:[7,8],w:[8.9,8.9,8.9,12,14.3,16.9,11.3,28.9,49.3,6]},
+ min:{title:'МИНЕРАЛИЗАЦИЯ',grp:[[0,12,'Минерализация']],hb:1,m:[0,1,2],desc:[12,13],w:[8.9,8.9,8.9,11.7,9.3,14.9,11.7,13,8.9,9.6,8.9,8.9,19.3,61.6,6]},
+ samples:{title:'ОПРОБОВАНИЕ',grp:[[2,4,'Интервал']],m:[2,3,4,5],w:[5.5,19.1,8.9,10,13,12.4,9,18.7,16.3,26.4,18.7,18.9,19.7]}};
+function tblSheet(X,w,k){const s=S[k],o=XL_T[k],x=xsheet(X),H=5,D=7;x.nav(3);
+ x.put(2,o.tc??1,o.title,xs({b:1,sz:12}));x.put(3,0,'Номер скважины',xs());x.merge(3,0,3,1);x.put(3,2,w.hole||'',xs({fill:HF}));
+ const xh=s.xh,n=xh.length,inG=Array(n).fill(null);(o.grp||[]).forEach(([a,b,l])=>{for(let c=a;c<=b;c++)inG[c]=[a,b,l]});
+ for(let c=0;c<n;c++){const g=inG[c],hs=xs({bd:1,fill:HF,wr:1,b:o.hb});
+  if(g){x.put(H,c,c===g[0]?g[2]:'',hs);if(c===g[0]&&g[1]>g[0])x.merge(H,g[0],H,g[1]);x.put(H+1,c,(o.sub||{})[c]||xh[c],hs)}
+  else{x.put(H,c,xh[c],hs);x.put(H+1,c,'',hs);x.merge(H,c,H+1,c)}}
+ tableRows(w,k).forEach((row,i)=>row.forEach((v,c)=>{const d=(o.desc||[]).includes(c);if((o.dt||[]).includes(c))v=dmy(v);
+  const z=(o.pc||[]).includes(c)?'0%':(o.z3||[]).includes(c)?'0.000':(o.m||[]).includes(c)?'0.0#':null;
+  x.put(D+i,c,v,xs({bd:1,wr:d,h:d?'left':'center',v:d?'top':'center',z}))}));
+ return x.done(o.w,[{hpt:20},{hpt:20},{hpt:24},{hpt:18},{hpt:6},{hpt:40},{hpt:28}])}
+function infoSheet(X,w){const x=xsheet(X);x.nav(4);x.put(2,0,'ИНФОРМАЦИЯ ПО СКВАЖИНЕ',xs({b:1,sz:12,h:'left'}));
+ [[YF,'выбирать из выпадающего списка'],[HF,'рассчитывается с помощью формул'],[null,'заполнить вручную']].forEach(([f,t],i)=>{x.put(4+i,4,'',xs({bd:1,fill:f}));x.put(4+i,5,t,xs({h:'left'}))});
+ const rows=infoRows(w);let g0=null;
+ rows.forEach((r,i)=>{const R=3+i;if(r[0]){if(g0)x.merge(g0[0],0,R-1,0);g0=[R]}
+  x.put(R,0,r[0],xs({bd:1,rot:90}));x.put(R,1,r[1],xs({bd:1,h:'left'}));x.put(R,2,r[2],xs({bd:1,h:'left',fill:r[3]==='y'?YF:r[3]==='g'?HF:null}))});
+ if(g0)x.merge(g0[0],0,3+rows.length-1,0);
+ return x.done([6,40.6,18.9,1.9,11.3,30,13.6,13,12.9,12],[{hpt:20},{hpt:20},{hpt:24}])}
+function geolSheet(X,w){const x=xsheet(X),R=geolRows(w),SP=geolSpans(R),A='Arial Narrow',hs=xs({f:A,bd:1,fill:HF,wr:1});
+ x.put(0,0,'Геологическая документация скважины №',xs({f:A,b:1}));x.merge(0,0,0,4);x.put(0,5,w.hole||'',xs({f:A,b:1,h:'left'}));
+ const top=['Рейсы бурения','','','Выход керна','','Показатель прочности породы (RQD)','','Глубина пересечения контакта','','','Порода','Угол контакта','Выветривание','Описание породы','Опробование','','',''];
+ const mid=['интервал глубина, м','','длина рейса','','','','','','','','','','','','№ пробы','интервал опробования','',''];
+ for(let c=0;c<18;c++){x.put(2,c,top[c],hs);x.put(3,c,mid[c],hs);x.put(4,c,[10,11,12,13,14].includes(c)?'':GH[c],hs)}
+ x.put(4,13,'',hs);[[2,0,2,2],[3,0,3,1],[2,3,3,4],[2,5,3,6],[2,7,3,9],[2,14,2,17],[3,15,3,17],[3,14,4,14],...[10,11,12,13].map(c=>[2,c,4,c])].forEach(m=>x.merge(...m));
+ R.forEach((r,i)=>r.forEach((v,c)=>{const d=c===13;if(LC.includes(c)&&SP[i]<0)v='';
+  const z=c===4||c===6?'0%':[0,1,2,3,5,7,8,9,15,16,17].includes(c)?'0.0#':null;x.put(5+i,c,v,xs({f:A,bd:1,wr:d,h:d?'left':'center',v:d||LC.includes(c)?'top':'center',z}))}));
+ SP.forEach((n,i)=>{if(n>1)for(const c of LC)x.merge(5+i,c,5+i+n-1,c)});
+ return x.done([7.3,7.1,7.7,8.3,7,8,7,7.6,7.4,10.3,9,8.3,8.7,57.1,15.6,7,7,7],[{hpt:18},{hpt:8},{hpt:16},{hpt:30},{hpt:16}])}
+function buildBook(w,X){const wb=X.utils.book_new();X.utils.book_append_sheet(wb,infoSheet(X,w),'Информация_по_скважине');
+ for(const k of ['surv','boxes','sg','runs','lith','alt','vein','tect','min','samples'])X.utils.book_append_sheet(wb,tblSheet(X,w,k),S[k].sheet);
+ X.utils.book_append_sheet(wb,geolSheet(X,w),'ГеолОпис');return wb}
+let XL=null;const loadXL=()=>XL?Promise.resolve(XL):new Promise((ok,no)=>{const s=document.createElement('script');s.src='xlsx-style.bundle.js';s.onload=()=>ok(XL=window.XLSX);s.onerror=()=>no();document.head.append(s)});
 async function save(filename,data){const m=$('#exmsg');let dl=null;try{dl=await claude.use('downloads')}catch(e){}
- const CP=window.Capacitor;if(!dl&&CP&&CP.isNativePlatform&&CP.isNativePlatform()){try{const b=data instanceof Blob?data:new Blob([data]);const b64=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(b)});await CP.Plugins.Filesystem.writeFile({path:'Керн/'+filename,data:b64,directory:'DOCUMENTS',recursive:true});m.textContent='Файл сохранён: Документы/Керн/'+filename}catch(e){m.textContent='Не удалось сохранить файл: '+((e&&e.message)||e)}return}if(!dl){try{const b=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);m.textContent='Файл сохранён в «Загрузки»: '+filename}catch(e){m.textContent='Не удалось сохранить файл.'}return}
+ const CP=window.Capacitor;if(!dl&&CP&&CP.isNativePlatform&&CP.isNativePlatform()){try{const b=data instanceof Blob?data:new Blob([data]);const b64=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(b)});await CP.Plugins.Filesystem.writeFile({path:'Керн/'+filename,data:b64,directory:'DOCUMENTS',recursive:true});m.textContent='Файл сохранён: Документы/Керн/'+filename;window.__share&&__share(filename,b,1)}catch(e){m.textContent='Не удалось сохранить файл: '+((e&&e.message)||e)}return}if(!dl){try{const b=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);m.textContent='Файл сохранён в «Загрузки»: '+filename;window.__share&&__share(filename,b,0)}catch(e){m.textContent='Не удалось сохранить файл.'}return}
  try{await dl.save({filename,data});m.textContent='Файл сохранён: '+filename}catch(e){m.textContent=e&&e.code==='declined'?'Сохранение отменено.':e&&e.code==='host_unavailable'?'Это приложение не умеет сохранять файлы — откройте страницу в браузере.':'Не удалось сохранить файл.'}}
 function bindExport(w){
- $('#xls').onclick=async()=>{$('#exmsg').textContent='Готовлю файл…';try{const X=await loadXL();const wb=X.utils.book_new();
-   X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(infoRows(w)),'Информация_по_скважине');
-   for(const k of ['surv','boxes','sg','runs','lith','alt','vein','tect','min','samples']){const sh=X.utils.aoa_to_sheet([['Номер скважины','',w.hole],[],S[k].xh,...tableRows(w,k)]);sh['!cols']=S[k].xh.map(h=>({wch:Math.max(8,Math.min(h.length+2,h==='описание строки'?70:24))}));X.utils.book_append_sheet(wb,sh,S[k].sheet)}
-   {const g=X.utils.aoa_to_sheet([['Геологическая документация скважины №','','','','',w.hole],[],['Рейсы бурения','','','Выход керна','','Показатель прочности породы (RQD)','','Глубина пересечения контакта','','','Порода','Угол контакта','Выветривание','Описание породы','Номер пробы','от','до','длина'],['интервал глубина, м','','длина рейса'],GH,...geolRows(w)]);
-    const SPX=geolSpans(geolRows(w));const mg=[];SPX.forEach((n,i)=>{if(n>1)for(const c of LC)mg.push({s:{r:i+5,c},e:{r:i+5+n-1,c}})});
-    g['!merges']=[...mg,{s:{r:2,c:0},e:{r:2,c:2}},{s:{r:3,c:0},e:{r:3,c:1}},{s:{r:2,c:3},e:{r:3,c:4}},{s:{r:2,c:5},e:{r:3,c:6}},{s:{r:2,c:7},e:{r:3,c:9}},...[10,11,12,13,14,15,16,17].map(c=>({s:{r:2,c},e:{r:4,c}}))];
-    g['!cols']=GH.map((h,i)=>({wch:i===13?90:i===14?16:8}));X.utils.book_append_sheet(wb,g,'ГеолОпис')}
-   const buf=X.write(wb,{type:'array',bookType:'xlsx'});await save(`${w.hole||'скважина'}.xlsx`,new Blob([buf]))}catch(e){$('#exmsg').textContent='Не удалось загрузить модуль Excel — нужен интернет.'}};
+ $('#xls').onclick=async()=>{const m=$('#exmsg');m.textContent='Готовлю файл…';let X;try{X=await loadXL()}catch(e){m.textContent='Не удалось загрузить модуль Excel — нужен интернет.';return}
+  let buf;try{buf=X.write(buildBook(w,X),{type:'array',bookType:'xlsx'})}catch(e){m.textContent='Ошибка при сборке Excel: '+((e&&e.message)||e);return}
+  await save(`${w.hole||'скважина'}.xlsx`,new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))};
  document.querySelectorAll('[data-cp]').forEach(b=>b.onclick=async()=>{const k=b.dataset.cp;const tsv=tableRows(w,k).map(r=>r.map(v=>String(v).replace(/\t|\n/g,' ').replace(/^(\d+)\.(\d+)$/,'$1,$2')).join('\t')).join('\n');
   try{await navigator.clipboard.writeText(tsv);$('#exmsg').textContent=`Скопировано строк: ${tableRows(w,k).length} (${S[k].sheet}).`}catch(e){$('#exmsg').textContent='Браузер не дал доступ к буферу обмена.'}});
  $('#json').onclick=()=>save(`${w.hole||'скважина'}.json`,JSON.stringify(w,null,1));
@@ -674,6 +723,11 @@ render();connect();
 }
 </script>
 <script>
+// «Поделиться» после сохранения: в APK — системное окно Android (Telegram, почта, WhatsApp), в браузере — Web Share, если тип файла разрешён
+window.__share=(fn,blob,nat)=>{const m=document.getElementById('exmsg');if(!m)return;const CP=window.Capacitor;let f=null;
+ if(!nat){try{f=new File([blob],fn,{type:blob.type||''});if(!(navigator.canShare&&navigator.canShare({files:[f]})))return}catch(e){return}}
+ const b=document.createElement('button');b.className='btn pri';b.style.marginLeft='10px';b.textContent='Поделиться';
+ b.onclick=async()=>{try{if(nat){const u=await CP.Plugins.Filesystem.getUri({path:'Керн/'+fn,directory:'DOCUMENTS'});await CP.Plugins.Share.share({title:fn,files:[u.uri],dialogTitle:'Отправить '+fn})}else await navigator.share({files:[f],title:fn})}catch(e){}};m.append(b)};
 if('serviceWorker' in navigator&&!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{
  r.onupdatefound=()=>{const n=r.installing;n&&(n.onstatechange=()=>{if(n.state==='installed'&&navigator.serviceWorker.controller&&typeof toast==='function')toast('Есть новая версия — перезапустите приложение')})}}).catch(()=>{}));
 </script>
